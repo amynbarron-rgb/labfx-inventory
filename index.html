@@ -424,7 +424,7 @@ cursor: pointer;
 
 <header class="app-header">
   <div class="brand-lockup">
-    <img src="https://cloudinary.com" alt="LABFX Inventory" style="width:36px;height:36px;border-radius:9px;object-fit:cover;" />
+   <img id="hdr-icon" src="" alt="LABFX Inventory" style="width:36px;height:36px;border-radius:9px;object-fit:cover;" />
     <div>
       <div class="brand-text-top">LABFX RESEARCH</div>
       <div class="brand-text-sub">Singles Inventory</div>
@@ -630,6 +630,7 @@ cursor: pointer;
 
 <script>
 const C = atob("aHR0cHM6Ly9yZXMuY2xvdWRpbmFyeS5jb20vcXBtb2I5dHEvaW1hZ2UvdXBsb2FkLw==");
+document.getElementById("hdr-icon").src = C + "v1796160805/1B8C12DB-B561-488B-A59A-3CC92BB1D4EF.png";
 const STORAGE_KEY = "labfx_singles_inventory_v2";
 const DEFAULT_ITEMS = [
 
