@@ -852,56 +852,74 @@ document.getElementById("showing-count").textContent = "Showing " + shown + (sho
 document.getElementById("low-count-badge").textContent = lowCount > 0 ? lowCount + " low/out of stock" : "";
 }
 function switchTab(tab) {
-["list", "detail", "add", "csv"].forEach(t => {
-document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
-});
-["list", "add", "csv"].forEach(t => {
-document.getElementById("nav-" + t).classList.toggle("active", t === tab);
-});
-if (tab === "list") {
-renderCategories();
-renderList();
+  ["list", "detail", "add", "csv"].forEach(t => {
+    const sec = document.getElementById("tab-" + t);
+    if (sec) sec.classList.toggle("hidden", t !== tab);
+  });
+  ["list", "add", "csv"].forEach(t => {
+    const nav = document.getElementById("nav-" + t);
+    if (nav) nav.classList.toggle("active", t === tab);
+  });
+  if (tab === "list") {
+    renderCategories();
+    renderList();
+  }
+  window.scrollTo(0, 0);
 }
-window.scrollTo(0, 0);
-}
+
 function openDetail(id) {
-selectedId = id;
-const p = items.find(x => x.id === id);
-if (!p) return;
-toggleEditForm(false);
-setAdjustMode("add");
-document.getElementById("adj-qty").value = "";
-const imgBox = document.getElementById("det-img-box");
-imgBox.className = "detail-img" + (isVialImg(p.img) ? " vial-zoom" : "");
-document.getElementById("det-img").src = p.img || "";
-document.getElementById("det-name").textContent = p.name;
-document.getElementById("det-strength").textContent = p.strength || p.size || "";
-document.getElementById("det-cat").textContent = p.cat;
-refreshDetailNumbers();
-switchTab("detail");
+  selectedId = id;
+  const p = items.find(x => String(x.id) === String(id));
+  if (!p) return;
+
+  const infoCard = document.getElementById("det-info-card");
+  const editCard = document.getElementById("det-edit-card");
+  if (infoCard) infoCard.classList.remove("hidden");
+  if (editCard) editCard.classList.add("hidden");
+
+  setAdjustMode("add");
+  const adj = document.getElementById("adj-qty");
+  if (adj) adj.value = "";
+
+  const imgBox = document.getElementById("det-img-box");
+  if (imgBox) imgBox.className = "detail-img" + (isVialImg(p.img) ? " vial-zoom" : "");
+  const imgEl = document.getElementById("det-img");
+  if (imgEl) imgEl.src = p.img || "";
+
+  const setTxt = (elId, val) => { const el = document.getElementById(elId); if (el) el.textContent = val; };
+  setTxt("det-name", p.name);
+  setTxt("det-strength", p.strength || p.size || "");
+  setTxt("det-cat", p.cat);
+
+  refreshDetailNumbers();
+  switchTab("detail");
 }
+
 function refreshDetailNumbers() {
-const p = items.find(x => x.id === selectedId);
-if (!p) return;
-const stock = Number(p.stock) || 0;
-const min = Number(p.min) || 0;
-document.getElementById("det-stock").textContent = stock;
-const rBtn = document.getElementById("det-reorder-btn");
-rBtn.className = "reorder-pill" + (p.reorder || stock <= min ? " flagged" : "");
-const warnTag = document.getElementById("det-warn-tag");
-warnTag.textContent = stock <= min ? "⚠️ Below minimum (" + min + ")" : "";
-const hasUC = p.unitCost !== "" && !isNaN(Number(p.unitCost));
-const hasRP = p.retailPrice !== "" && !isNaN(Number(p.retailPrice));
-document.getElementById("det-val-cost").textContent = hasUC ? fmtMoney(stock * Number(p.unitCost)) : "—";
-document.getElementById("det-val-rev").textContent = hasRP ? fmtMoney(stock * Number(p.retailPrice)) : "—";
-document.getElementById("det-val-profit").textContent = (hasUC && hasRP) ? fmtMoney(stock * (Number(p.retailPrice) - Number(p.unitCost))) : "—";
-document.getElementById("det-info-size").textContent = p.size || "—";
-document.getElementById("det-info-strength").textContent = p.strength || "—";
-document.getElementById("det-info-cat").textContent = p.cat || "—";
-document.getElementById("det-info-min").textContent = min;
-document.getElementById
-("det-info-ucost").textContent = hasUC ? fmtMoney(Number(p.unitCost)) : "Not set";
-document.getElementById("det-info-rprice").textContent = hasRP ? fmtMoney(Number(p.retailPrice)) : "Not set";
+  const p = items.find(x => String(x.id) === String(selectedId));
+  if (!p) return;
+  const stock = Number(p.stock) || 0;
+  const min = Number(p.min) || 0;
+  const setTxt = (elId, val) => { const el = document.getElementById(elId); if (el) el.textContent = val; };
+
+  setTxt("det-stock", stock);
+  const rBtn = document.getElementById("det-reorder-btn");
+  if (rBtn) rBtn.className = "reorder-pill" + (p.reorder || stock <= min ? " flagged" : "");
+  setTxt("det-warn-tag", stock <= min ? "⚠️ Below minimum (" + min + ")" : "");
+
+  const hasUC = p.unitCost !== "" && !isNaN(Number(p.unitCost));
+  const hasRP = p.retailPrice !== "" && !isNaN(Number(p.retailPrice));
+
+  setTxt("det-val-cost", hasUC ? fmtMoney(stock * Number(p.unitCost)) : "—");
+  setTxt("det-val-rev", hasRP ? fmtMoney(stock * Number(p.retailPrice)) : "—");
+  setTxt("det-val-profit", (hasUC && hasRP) ? fmtMoney(stock * (Number(p.retailPrice) - Number(p.unitCost))) : "—");
+
+  setTxt("det-info-size", p.size || "—");
+  setTxt("det-info-strength", p.strength || "—");
+  setTxt("det-info-cat", p.cat || "—");
+  setTxt("det-info-min", min);
+  setTxt("det-info-ucost", hasUC ? fmtMoney(Number(p.unitCost)) : "Not set");
+  setTxt("det-info-rprice", hasRP ? fmtMoney(Number(p.retailPrice)) : "Not set");
 }
 function closeDetail() {
 selectedId = null;
