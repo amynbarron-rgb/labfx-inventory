@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LABFX Research — Inventory</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="LABFX Inv" />
+   <link rel="apple-touch-icon" href="https://res.cloudinary.com/qpmob9tq/image/upload/v1796160805/1B8C12DB-B561-488B-A59A-3CC92BB1D4EF.png" />
+  <link rel="icon" type="image/png" href="https://res.cloudinary.com/qpmob9tq/image/upload/v1796160805/1B8C12DB-B561-488B-A59A-3CC92BB1D4EF.png" />
+
+  <style>
+    :root {
+      --bg: #f3f6f8;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --teal: #1d6f80;
+      --teal-dark: #155563;
+      --teal-soft: #e0f2f5;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --amber-ink: #b45309;
+      --red-bg: #fef2f2;
+      --red-ink: #b91c1c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      padding-bottom: 84px;
+    }
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: #ffffff;
+      border-bottom: 1px solid var(--line);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand-lockup { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: #0d2b33;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 16px;
+      border: 1px solid #1e4e5a;
+    }
+    .brand-text-top { font-size: 15px; font-weight: 900; letter-spacing: 0.4px; color: var(--ink); line-height: 1.1; }
+    .brand-text-sub { font-size: 10px; font-weight: 700; letter-spacing: 1.8px; color: var(--teal); text-transform: uppercase; }
+    .header-actions { display: flex; gap: 8px; }
+    .icon-btn {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .container { max-width: 640px; margin: 0 auto; padding: 14px; }
+
+    /* Overview Card */
+    .overview-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    .ov-title { font-size: 16px; font-weight: 800; color: var(--ink); }
+    .ov-sub { font-size: 12px; color: var(--muted); margin-top: 2px; margin-bottom: 12px; }
+    .ov-hero-stat {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .ov-hero-lbl { font-size: 13px; font-weight: 700; color: var(--muted); }
+    .ov-hero-val { font-size: 24px; font-weight: 900; color: var(--ink); }
+    .ov-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .ov-mini {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .ov-mini-lbl { font-size: 11px; font-weight: 600; color: var(--muted); line-height: 1.25; }
+    .ov-mini-val { font-size: 14px; font-weight: 800; color: var(--ink); margin-top: 4px; }
+    .ov-mini-val.empty { color: #94a3b8; font-weight: 600; font-size: 12px; }
+
+    /* Search & Category Pills */
+    .search-wrap { position: relative; margin-bottom: 10px; }
+    .search-input {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 11px 14px 11px 38px;
+      font-size: 14.5px;
+      color: var(--ink);
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--teal); }
+    .search-icon {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 15px;
+      pointer-events: none;
+    }
+    .cat-scroll {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .cat-scroll::-webkit-scrollbar { display: none; }
+    .cat-pill {
+      flex-shrink: 0;
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+    }
+    .cat-pill.active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #ffffff;
+    }
+    .list-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 10px;
+      padding: 0 2px;
+    }
+
+    /* Product Cards */
+    .prod-list { display: flex; flex-direction: column; gap: 11px; }
+    .p-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 13px;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+    .p-card:active { transform: scale(0.99); }
+    .p-card.low-card { border-color: #fcd34d; }
+    .p-top { display: flex; gap: 12px; align-items: flex-start; }
+    .p-thumb {
+      width: 58px;
+      height: 58px;
+      border-radius: 12px;
+      background: #0d262b;
+      border: 1px solid #cbd5e1;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .p-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .p-thumb.vial-zoom img { object-fit: contain; transform: scale(1.85); }
+    .p-info { flex: 1; min-width: 0; }
+    .p-title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .p-name { font-size: 15.5px; font-weight: 800; color: var(--ink); line-height: 1.25; }
+    .reorder-pill {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      cursor: pointer;
+    }
+    .reorder-pill.flagged {
+      background: var(--amber-bg);
+      border-color: #f59e0b;
+      color: var(--amber-ink);
+    }
+    .p-sub { font-size: 13px; font-weight: 600; color: #334155; margin-top: 2px; }
+    .p-cat { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Separate Stock Pill Bar Under Image */
+    .stock-bar {
+      margin-top: 11px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 9px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .stock-bar.warn { background: var(--amber-bg); border-color: var(--amber-border); }
+    .stock-bar.zero { background: var(--red-bg); border-color: #fecaca; }
+    .stock-left { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+    .stock-pill {
+      background: #e2e8f0;
+      color: #1e293b;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .stock-bar.warn .stock-pill { background: #fef3c7; color: var(--amber-ink); }
+    .stock-bar.zero .stock-pill { background: #fee2e2; color: var(--red-ink); }
+    .warn-line {
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--amber-ink);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .warn-line.zero { color: var(--red-ink); }
+
+    /* Detail View */
+    .back-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .back-btn {
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .detail-hero {
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+    .detail-img {
+      width: 76px;
+      height: 76px;
+      border-radius: 14px;
+      background: #0d262b;
+      border: 1px solid #cbd5e1;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .detail-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .detail-img.vial-zoom img { object-fit: contain; transform: scale(1.85); }
+    .section-card {
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .sec-title { font-size: 15px; font-weight: 800; color: var(--ink); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .big-stock-box {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    .big-stock-lbl { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+    .big-stock-num { font-size: 32px; font-weight: 900; color: var(--ink); margin-top: 2px; }
+.mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.mode-btn {
+padding: 10px;
+border-radius: 10px;
+border: 1px solid #cbd5e1;
+background: #f8fafc;
+font-size: 13px;
+font-weight: 800;
+color: #334155;
+cursor: pointer;
+}
+.mode-btn.add-active { background: var(--teal); border-color: var(--teal); color: #ffffff; }
+.mode-btn.rem-active { background: #dc2626; border-color: #dc2626; color: #ffffff; }
+.qty-row { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; }
+.qty-input {
+width: 100%;
+border: 1px solid #cbd5e1;
+border-radius: 10px;
+padding: 11px 12px;
+font-size: 16px;
+font-weight: 700;
+outline: none;
+}
+.btn-primary {
+background: var(--teal);
+color: #ffffff;
+border: none;
+border-radius: 10px;
+padding: 12px 14px;
+font-size: 14px;
+font-weight: 800;
+cursor: pointer;
+width: 100%;
+}
+.btn-secondary {
+background: #f8fafc;
+color: var(--ink);
+border: 1px solid #cbd5e1;
+border-radius: 10px;
+padding: 11px 14px;
+font-size: 13.5px;
+font-weight: 800;
+cursor: pointer;
+width: 100%;
+}
+.btn-danger {
+background: #fef2f2;
+color: #b91c1c;
+border: 1px solid #fecaca;
+border-radius: 10px;
+padding: 11px 14px;
+font-size: 13.5px;
+font-weight: 800;
+cursor: pointer;
+width: 100%;
+margin-top: 8px;
+}
+.info-row {
+display: flex;
+justify-content: space-between;
+padding: 9px 0;
+border-bottom: 1px solid #f1f5f9;
+font-size: 13.5px;
+}
+.info-row:last-child { border-bottom: none; }
+.info-k { color: var(--muted); font-weight: 600; }
+.info-v { color: var(--ink); font-weight: 800; text-align: right; }
+/* Forms */
+.form-grp { margin-bottom: 12px; }
+.form-lbl { display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+.form-inp, .form-sel {
+width: 100%;
+background: #ffffff;
+border: 1px solid #cbd5e1;
+border-radius: 10px;
+padding: 11px 12px;
+font-size: 14.5px;
+color: var(--ink);
+outline: none;
+}
+.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* Bottom Nav */
+.bottom-nav {
+position: fixed;
+bottom: 0;
+left: 0;
+right: 0;
+background: #ffffff;
+border-top: 1px solid var(--line);
+display: grid;
+grid-template-columns: repeat(3, 1fr);
+padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+z-index: 40;
+}
+.nav-btn {
+background: none;
+border: none;
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 3px;
+font-size: 11px;
+font-weight: 700;
+color: var(--muted);
+cursor: pointer;
+}
+.nav-btn.active { color: var(--teal); }
+.nav-ico { font-size: 18px; }
+.hidden { display: none !important; }
+
+
+LFX
+
+LABFX RESEARCH
+Singles Inventory
+
+
+
++ Add
+
+Inventory Overview
+Singles stock counts and optional valuation
+
+Total Units in Inventory
+0
+
+
+
+Actual Inventory Cost
+—
+
+
+Potential Revenue
+—
+
+
+Potential Gross Profit
+—
+
+
+🔍
+
+0 products
+
+← Back to Inventory
+• Reorder
+
+
+
+
+Singles Stock Adjustment
+
+
+
+Singles in Stock
+0
+
+
++ Add Singles
+- Remove Singles
+
+
+
+⇅ Update
+
+Inventory Value (Optional)
+Total Cost—
+Potential Revenue—
+Potential Profit—
+Product Information
+Size / Form—
+Strength—
+Category—
+Minimum Singles Alert0
+Unit Cost (Optional)—
+Retail Price (Optional)—
+✏️ Edit Product
+🗑️ Delete Product
+
+Edit Product Details
+Product Name *
+
+Strength (mg / mL / IU)
+Size / Form
+
+Category
+Singles in Stock
+Minimum Singles Warning
+
+
+Unit Cost ($ Optional)
+Retail Price ($ Optional)
+
+Image URL
+
+Cancel
+Save Changes
+
+Add New Product (Singles)
+Product Name *
+
+Strength
+Size / Form
+
+Category *
+Starting Singles in Stock *
+Minimum Singles Alert
+
+
+Unit Cost ($ Optional)
+Retail Price ($ Optional)
+
+Cloudinary Image URL (Optional)
++ Add Product to Inventory
+Backup & Sync (CSV)
+Export your live Singles counts to a CSV file anytime, or import a CSV spreadsheet to update your inventory.
+⬇️ Export Singles Inventory CSV
+⬆️ Import CSV File
+Reset to Original CSV Counts
+
+📦
+Inventory
+
+
+➕
+Add Product
+
+
+📄
+CSV Backup
+
+const C = "https://cloudinary.com";
+const STORAGE_KEY = "labfx_singles_inventory_v2";
+
+const DEFAULT_ITEMS = [
+
+  { id: 1, name: "5-AMINO-1MQ", strength: "50 mg", size: "Vial", cat: "Metabolic", stock: 54, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328631/5_Amino_50.png" },
+  { id: 2, name: "ADAMAX", strength: "10 mg", size: "Vial", cat: "Cognitive & Neuro", stock: 55, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328631/Adamax.png" },
+  { id: 3, name: "AHK-CU", strength: "100 mg", size: "Vial", cat: "Healing & Recovery", stock: 38, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328631/AHK.png" },
+  { id: 4, name: "B12 1mg/mL", strength: "10 mg", size: "Vial", cat: "Mitochondria", stock: 297, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328632/B12.png" },
+  { id: 5, name: "BAC WATER", strength: "10 mL", size: "10 mL", cat: "Water", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328628/LFXBA.png" },
+  { id: 6, name: "BAC WATER 0.9% ALCOHOL ADDED", strength: "10 mL", size: "10 mL", cat: "Water", stock: 853, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328628/LFXBA.png" },
+  { id: 7, name: "BPC + TB", strength: "10/10 mg", size: "Vial", cat: "Healing & Recovery", stock: 166, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328632/BPC_TB.png" },
+  { id: 8, name: "BPC-157", strength: "10 mg", size: "Vial", cat: "Healing & Recovery", stock: 70, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328632/BPC10.png" },
+  { id: 9, name: "CAGRILINTIDE", strength: "10 mg", size: "Vial", cat: "Metabolic", stock: 57, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796842181/LFXT.png" },
+  { id: 10, name: "CARTALAX", strength: "20 mg", size: "Vial", cat: "Healing & Recovery", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: true, img: C + "v1796328632/cartalax.png" },
+  { id: 11, name: "CJC + IPA", strength: "5/5 mg", size: "Vial", cat: "GHRH", stock: 108, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328632/CJC_IPA.png" },
+  { id: 12, name: "DSIP", strength: "15 mg", size: "Vial", cat: "Cognitive & Neuro", stock: 55, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328630/NAD1000_5.png" },
+  { id: 13, name: "EPITHALON", strength: "50 mg", size: "Vial", cat: "Healing & Recovery", stock: 36, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328632/Epi.png" },
+  { id: 14, name: "GHK-CU", strength: "50 mg", size: "Vial", cat: "Healing & Recovery", stock: 135, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328632/GHK50.png" },
+  { id: 15, name: "GHK-CU", strength: "100 mg", size: "Vial", cat: "Healing & Recovery", stock: 89, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328633/GHK100.png" },
+  { id: 16, name: "GLOW", strength: "70 mg", size: "Vial", cat: "Healing & Recovery", stock: 72, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328632/Glow.png" },
+  { id: 17, name: "GLUTATHIONE", strength: "1500 mg", size: "Vial", cat: "Healing & Recovery", stock: 110, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328632/Gluta.png" },
+  { id: 18, name: "HCG", strength: "10000 IU", size: "Vial", cat: "Reproductive", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328633/HCG.png" },
+  { id: 19, name: "IGF-1 LR3", strength: "1 mg", size: "Vial", cat: "GHRH", stock: 17, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328633/IGF1.png" },
+  { id: 20, name: "IPAMORELIN", strength: "10 mg", size: "Vial", cat: "GHRH", stock: 133, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328633/Ipa10.png" },
+  { id: 21, name: "KISSPEPTIN", strength: "10 mg", size: "Vial", cat: "Reproductive", stock: 76, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328633/Kisspeptin.png" },
+  { id: 22, name: "KLOW", strength: "80 mg", size: "Vial", cat: "Healing & Recovery", stock: 192, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328633/Klow.png" },
+  { id: 23, name: "KPV", strength: "10 mg", size: "Vial", cat: "Healing & Recovery", stock: 115, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328633/KPV.png" },
+  { id: 24, name: "LC-526 (FAT BLASTER)", strength: "10 mL", size: "10 mL", cat: "Metabolic", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796747332/IMG_7502.png" },
+  { id: 25, name: "LC-553 (SUPER SHRED)", strength: "10 mL", size: "10 mL", cat: "Metabolic", stock: 7, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796918887/LC553.png" },
+  { id: 26, name: "LFX-RT", strength: "15 mg", size: "Vial", cat: "Metabolic", stock: 16, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328634/LFX15.png" },
+  { id: 27, name: "LFX-RT", strength: "20 mg", size: "Vial", cat: "Metabolic", stock: 720, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328628/LFX20.png" },
+  { id: 28, name: "LFX-RT", strength: "30 mg", size: "Vial", cat: "Metabolic", stock: 27, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328628/LFX30.png" },
+  { id: 29, name: "LFX-T30", strength: "30 mg", size: "Vial", cat: "Metabolic", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: true, img: C + "v1796328628/LFXT.png" },
+  { id: 30, name: "LL-37", strength: "5 mg", size: "Vial", cat: "Healing & Recovery", stock: 59, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328628/LL37.png" },
+  { id: 31, name: "MELANOTAN II", strength: "10 mg", size: "Vial", cat: "Body Composition", stock: 28, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328629/MT2.png" },
+  { id: 32, name: "MOTS-C", strength: "40 mg", size: "Vial", cat: "Mitochondria", stock: 176, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328628/Mots40.png" },
+  { id: 33, name: "NAD+", strength: "500 mg", size: "Vial", cat: "Mitochondria", stock: 30, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328629/NAD500.png" },
+  { id: 34, name: "NAD+", strength: "1000 mg", size: "Vial", cat: "Mitochondria", stock: 181, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328629/NAD1000_2.png" },
+  { id: 35, name: "OXYTOCIN", strength: "10 mg", size: "Vial", cat: "Reproductive", stock: 22, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328630/Oxy.png" },
+  { id: 36, name: "PT-141", strength: "10 mg", size: "Vial", cat: "Reproductive", stock: 52, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328630/PT.png" },
+  { id: 37, name: "SELANK", strength: "10 mg", size: "Vial", cat: "Cognitive & Neuro", stock: 95, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328630/selank10.png" },
+  { id: 38, name: "SEMAX", strength: "10 mg", size: "Vial", cat: "Cognitive & Neuro", stock: 119, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328630/Semax10.png" },
+  { id: 39, name: "SHB (SUPER HUMAN BLEND)", strength: "10 mL", size: "10 mL", cat: "Metabolic", stock: 19, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328630/NAD1000_4.png" },
+  { id: 40, name: "SNAP-8", strength: "10 mg", size: "Vial", cat: "Healing & Recovery", stock: 26, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328630/NAD1000_3.png" },
+  { id: 41, name: "SS-31", strength: "50 mg", size: "Vial", cat: "Mitochondria", stock: 7, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328631/SS31.png" },
+  { id: 42, name: "TB-500", strength: "10 mg", size: "Vial", cat: "Healing & Recovery", stock: 29, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328631/TB-500.png" },
+  { id: 43, name: "TESAMORELIN", strength: "10 mg", size: "Vial", cat: "GHRH", stock: 50, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328631/Tesa10.png" },
+  { id: 44, name: "TESAMORELIN", strength: "20 mg", size: "Vial", cat: "GHRH", stock: 2, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328631/Tesa20_2.png" },
+  { id: 45, name: "THYMALIN", strength: "10 mg", size: "Vial", cat: "Healing & Recovery", stock: 79, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328692/Thymalin.png" },
+  { id: 46, name: "THYMOSIN ALPHA-1", strength: "10 mg", size: "Vial", cat: "Healing & Recovery", stock: 18, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328704/Thymosin.png" },
+  { id: 47, name: "LFX SHAKER BOTTLE", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796513059/Photoroom_20261203_140214.png" },
+  { id: 48, name: "LFX TRUCKER HAT", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796513059/Photoroom_20261205_151654.png" },
+  { id: 49, name: "LFX DUFFLE BAG", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796513059/Photoroom_20261203_140241.png" },
+  { id: 50, name: "LFX WRIST WRAPS", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796513059/Photoroom_20261203_140139.png" },
+  { id: 51, name: "LFX BACKPACK", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796519853/Photoroom_20261203_140007.png" },
+  { id: 52, name: "LFX PREP TOWEL", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796519954/Photoroom_20261205_171714.png" },
+  { id: 53, name: "LFX TRAVELER CASE", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796520520/Photoroom_20261205_172633.png" },
+  { id: 54, name: "LFX TINY CASE", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796520520/Photoroom_20261205_172600.png" },
+  { id: 55, name: "LFX ALL-IN WONDER CASE", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796520519/Photoroom_20261205_172658.png" }
+];
+
+let items = loadItems();
+let activeCat = "All categories";
+let selectedId = null;
+let adjustMode = "add";
+function loadItems() {
+try {
+const raw = localStorage.getItem(STORAGE_KEY);
+if (raw) {
+const parsed = JSON.parse(raw);
+if (Array.isArray(parsed) && parsed.length) return parsed;
+}
+} catch (e) {}
+return JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+}
+function saveItems() {
+localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+}
+function fmtMoney(n) {
+return "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function isVialImg(url) {
+return url && !url.includes("e_trim") && !url.endsWith(".jpg");
+}
+function updateOverview() {
+const totalUnits = items.reduce((sum, p) => sum + (Number(p.stock) || 0), 0);
+document.getElementById("ov-total-units").textContent = totalUnits.toLocaleString();
+let hasCost = false, totalCost = 0;
+let hasRev = false, totalRev = 0;
+items.forEach(p => {
+const qty = Number(p.stock) || 0;
+if (p.unitCost !== "" && p.unitCost !== null && !isNaN(Number(p.unitCost))) {
+hasCost = true;
+totalCost += qty * Number(p.unitCost);
+}
+if (p.retailPrice !== "" && p.retailPrice !== null && !isNaN(Number(p.retailPrice))) {
+hasRev = true;
+totalRev += qty * Number(p.retailPrice);
+}
+});
+const costEl = document.getElementById("ov-cost");
+const revEl = document.getElementById("ov-rev");
+const profEl = document.getElementById("ov-profit");
+costEl.textContent = hasCost ? fmtMoney(totalCost) : "—";
+costEl.classList.toggle("empty", !hasCost);
+revEl.textContent = hasRev ? fmtMoney(totalRev) : "—";
+revEl.classList.toggle("empty", !hasRev);
+if (hasCost && hasRev) {
+profEl.textContent = fmtMoney(totalRev - totalCost);
+profEl.classList.remove("empty");
+} else {
+profEl.textContent = "—";
+profEl.classList.add("empty");
+}
+}
+function renderCategories() {
+const bar = document.getElementById("cat-pills");
+bar.replaceChildren();
+const cats = ["All categories", ...Array.from(new Set(items.map(i => i.cat).filter(Boolean))).sort()];
+cats.forEach(c => {
+const btn = document.createElement("button");
+btn.type = "button";
+btn.className = "cat-pill" + (activeCat === c ? " active" : "");
+btn.textContent = c;
+btn.onclick = () => { activeCat = c; renderCategories(); renderList(); };
+bar.appendChild(btn);
+});
+}
+function renderList() {
+updateOverview();
+const q = document.getElementById("search-input").value.trim().toLowerCase();
+const listEl = document.getElementById("product-list");
+listEl.replaceChildren();
+const sorted = [...items].sort((a, b) => a.name.localeCompare(b.name));
+let shown = 0;
+let lowCount = 0;
+sorted.forEach(p => {
+if (activeCat !== "All categories" && p.cat !== activeCat) return;
+if (q && !p.name.toLowerCase().includes(q) && !(p.strength || "").toLowerCase().includes(q) && !(p.cat || "").toLowerCase().includes(q)) return;
+shown++;
+const stock = Number(p.stock) || 0;
+const min = Number(p.min) || 0;
+const isZero = stock === 0;
+const isLow = stock <= min;
+if (isLow) lowCount++;
+const card = document.createElement("div");
+card.className = "p-card" + (isLow ? " low-card" : "");
+card.onclick = () => openDetail(p.id);
+const top = document.createElement("div");
+top.className = "p-top";
+const thumb = document.createElement("div");
+thumb.className = "p-thumb" + (isVialImg(p.img) ? " vial-zoom" : "");
+if (p.img) {
+const img = document.createElement("img");
+img.src = p.img;
+img.alt = p.name;
+img.loading = "lazy";
+thumb.appendChild(img);
+} else {
+thumb.textContent = "🧪";
+}
+const info = document.createElement("div");
+info.className = "p-info";
+const titleRow = document.createElement("div");
+titleRow.className = "p-title-row";
+const nameEl = document.createElement("div");
+nameEl.className = "p-name";
+nameEl.textContent = p.name;
+const reorderBtn = document.createElement("button");
+reorderBtn.type = "button";
+reorderBtn.className = "reorder-pill" + (p.reorder || isLow ? " flagged" : "");
+reorderBtn.textContent = "• Reorder";
+reorderBtn.onclick = (e) => {
+e.stopPropagation();
+p.reorder = !p.reorder;
+saveItems();
+renderList();
+};
+titleRow.appendChild(nameEl);
+titleRow.appendChild(reorderBtn);
+info.appendChild(titleRow);
+if (p.strength) {
+const strEl = document.createElement("div");
+strEl.className = "p-sub";
+strEl.textContent = p.strength;
+info.appendChild(strEl);
+}
+const catEl = document.createElement("div");
+catEl.className = "p-cat";
+catEl.textContent = p.cat;
+info.appendChild(catEl);
+top.appendChild(thumb);
+top.appendChild(info);
+card.appendChild(top);
+// Separate stock pill bar underneath
+const bar = document.createElement("div");
+bar.className = "stock-bar" + (isZero ? " zero" : (isLow ? " warn" : ""));
+const leftTxt = document.createElement("span");
+leftTxt.className = "stock-left";
+leftTxt.textContent = stock + (stock === 1 ? " Single" : " Singles");
+const rightPill = document.createElement("span");
+rightPill.className = "stock-pill";
+rightPill.textContent = stock + " units";
+bar.appendChild(leftTxt);
+bar.appendChild(rightPill);
+card.appendChild(bar);
+if (isLow) {
+const warn = document.createElement("div");
+warn.className = "warn-line" + (isZero ? " zero" : "");
+warn.textContent = isZero
+? "⚠️ Out of stock — below minimum (" + min + ")"
+: "⚠️ At or below minimum stock (" + min + ")";
+card.appendChild(warn);
+}
+listEl.appendChild(card);
+});
+document.getElementById("showing-count").textContent = "Showing " + shown + (shown === 1 ? " product" : " products");
+document.getElementById("low-count-badge").textContent = lowCount > 0 ? lowCount + " low/out of stock" : "";
+}
+function switchTab(tab) {
+["list", "detail", "add", "csv"].forEach(t => {
+document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
+});
+["list", "add", "csv"].forEach(t => {
+document.getElementById("nav-" + t).classList.toggle("active", t === tab);
+});
+if (tab === "list") {
+renderCategories();
+renderList();
+}
+window.scrollTo(0, 0);
+}
+function openDetail(id) {
+selectedId = id;
+const p = items.find(x => x.id === id);
+if (!p) return;
+toggleEditForm(false);
+setAdjustMode("add");
+document.getElementById("adj-qty").value = "";
+const imgBox = document.getElementById("det-img-box");
+imgBox.className = "detail-img" + (isVialImg(p.img) ? " vial-zoom" : "");
+document.getElementById("det-img").src = p.img || "";
+document.getElementById("det-name").textContent = p.name;
+document.getElementById("det-strength").textContent = p.strength || p.size || "";
+document.getElementById("det-cat").textContent = p.cat;
+refreshDetailNumbers();
+switchTab("detail");
+}
+function refreshDetailNumbers() {
+const p = items.find(x => x.id === selectedId);
+if (!p) return;
+const stock = Number(p.stock) || 0;
+const min = Number(p.min) || 0;
+document.getElementById("det-stock").textContent = stock;
+const rBtn = document.getElementById("det-reorder-btn");
+rBtn.className = "reorder-pill" + (p.reorder || stock <= min ? " flagged" : "");
+const warnTag = document.getElementById("det-warn-tag");
+warnTag.textContent = stock <= min ? "⚠️ Below minimum (" + min + ")" : "";
+const hasUC = p.unitCost !== "" && !isNaN(Number(p.unitCost));
+const hasRP = p.retailPrice !== "" && !isNaN(Number(p.retailPrice));
+document.getElementById("det-val-cost").textContent = hasUC ? fmtMoney(stock * Number(p.unitCost)) : "—";
+document.getElementById("det-val-rev").textContent = hasRP ? fmtMoney(stock * Number(p.retailPrice)) : "—";
+document.getElementById("det-val-profit").textContent = (hasUC && hasRP) ? fmtMoney(stock * (Number(p.retailPrice) - Number(p.unitCost))) : "—";
+document.getElementById("det-info-size").textContent = p.size || "—";
+document.getElementById("det-info-strength").textContent = p.strength || "—";
+document.getElementById("det-info-cat").textContent = p.cat || "—";
+document.getElementById("det-info-min").textContent = min;
+document.getElementById
+("det-info-ucost").textContent = hasUC ? fmtMoney(Number(p.unitCost)) : "Not set";
+document.getElementById("det-info-rprice").textContent = hasRP ? fmtMoney(Number(p.retailPrice)) : "Not set";
+}
+function closeDetail() {
+selectedId = null;
+switchTab("list");
+}
+function toggleDetailReorder() {
+const p = items.find(x => x.id === selectedId);
+if (!p) return;
+p.reorder = !p.reorder;
+saveItems();
+refreshDetailNumbers();
+}
+function setAdjustMode(mode) {
+adjustMode = mode;
+document.getElementById("btn-mode-add").className = "mode-btn" + (mode === "add" ? " add-active" : "");
+document.getElementById("btn-mode-rem").className = "mode-btn" + (mode === "remove" ? " rem-active" : "");
+}
+function applyStockUpdate() {
+const p = items.find(x => x.id === selectedId);
+if (!p) return;
+const qty = parseInt(document.getElementById("adj-qty").value, 10);
+if (!qty || qty <= 0) return alert("Enter a valid quantity.");
+const cur = Number(p.stock) || 0;
+if (adjustMode === "add") {
+p.stock = cur + qty;
+} else {
+p.stock = Math.max(0, cur - qty);
+}
+document.getElementById("adj-qty").value = "";
+saveItems();
+refreshDetailNumbers();
+}
+function toggleEditForm(show) {
+const p = items.find(x => x.id === selectedId);
+if (!p) return;
+document.getElementById("det-info-card").classList.toggle("hidden", show);
+document.getElementById("det-edit-card").classList.toggle("hidden", !show);
+if (show) {
+document.getElementById("ed-name").value = p.name || "";
+document.getElementById("ed-strength").value = p.strength || "";
+document.getElementById("ed-size").value = p.size || "";
+document.getElementById("ed-cat").value = p.cat || "";
+document.getElementById("ed-stock").value = p.stock ?? 0;
+document.getElementById("ed-min").value = p.min ?? 0;
+document.getElementById("ed-ucost").value = p.unitCost ?? "";
+document.getElementById("ed-rprice").value = p.retailPrice ?? "";
+document.getElementById("ed-img").value = p.img || "";
+}
+}
+function saveProductEdits() {
+const p = items.find(x => x.id === selectedId);
+if (!p) return;
+const name = document.getElementById("ed-name").value.trim();
+if (!name) return alert("Product Name is required.");
+p.name = name;
+p.strength = document.getElementById("ed-strength").value.trim();
+p.size = document.getElementById("ed-size").value.trim();
+p.cat = document.getElementById("ed-cat").value.trim() || "Uncategorized";
+p.stock = Math.max(0, parseInt(document.getElementById("ed-stock").value, 10) || 0);
+p.min = Math.max(0, parseInt(document.getElementById("ed-min").value, 10) || 0);
+p.unitCost = document.getElementById("ed-ucost").value.trim();
+p.retailPrice = document.getElementById("ed-rprice").value.trim();
+p.img = document.getElementById("ed-img").value.trim();
+saveItems();
+openDetail(p.id);
+}
+function deleteCurrentProduct() {
+const p = items.find(x => x.id === selectedId);
+if (!p) return;
+if (!confirm("Delete " + p.name + " from inventory?")) return;
+items = items.filter(x => x.id !== selectedId);
+saveItems();
+closeDetail();
+}
+function createNewProduct() {
+const name = document.getElementById("add-name").value.trim();
+const cat = document.getElementById("add-cat").value.trim();
+if (!name || !cat) return alert("Please enter both Product Name and Category.");
+const newId = items.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1;
+items.push({
+id: newId,
+name: name,
+strength: document.getElementById("add-strength").value.trim(),
+size: document.getElementById("add-size").value.trim() || "Vial",
+cat: cat,
+stock: Math.max(0, parseInt(document.getElementById("add-stock").value, 10) || 0),
+min: Math.max(0, parseInt(document.getElementById("add-min").value, 10) || 0),
+unitCost: document.getElementById("add-ucost").value.trim(),
+retailPrice: document.getElementById("add-rprice").value.trim(),
+reorder: false,
+img: document.getElementById("add-img").value.trim()
+});
+saveItems();
+["add-name", "add-strength", "add-size", "add-cat", "add-ucost", "add-rprice", "add-img"].forEach(id => document.getElementById(id).value = "");
+document.getElementById("add-stock").value = "0";
+document.getElementById("add-min").value = "10";
+switchTab("list");
+}
+function exportCSV() {
+const headers = ["ID", "ProductName", "Strength", "Size", "Category", "SinglesInStock", "MinimumSingles", "UnitCost", "RetailPrice", "ReorderFlag", "ImageURL"];
+const rows = items.map(p => [
+p.id,
+'"' + (p.name || "").replace(/"/g, '""') + '"',
+'"' + (p.strength || "").replace(/"/g, '""') + '"',
+'"' + (p.size || "").replace(/"/g, '""') + '"',
+'"' + (p.cat || "").replace(/"/g, '""') + '"',
+p.stock ?? 0,
+p.min ?? 0,
+p.unitCost ?? "",
+p.retailPrice ?? "",
+p.reorder ? "YES" : "NO",
+'"' + (p.img || "").replace(/"/g, '""') + '"'
+].join(","));
+const blob = new Blob([headers.join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
+const a = document.createElement("a");
+a.href = URL.createObjectURL(blob);
+a.download = "LABFX_Singles_Inventory_" + new Date().toISOString().slice(0, 10) + ".csv";
+a.click();
+}
+function importCSV(evt) {
+const file = evt.target.files[0];
+if (!file) return;
+const reader = new FileReader();
+reader.onload = function(e) {
+const lines = e.target.result.split(/\r?\n/).filter(Boolean);
+if (lines.length < 2) return alert("CSV file is empty.");
+const headers = lines[0].split(",").map(h => h.trim().replace(/^"|"$/g, ""));
+const idx = (col) => headers.indexOf(col);
+const parsed = [];
+for (let i = 1; i < lines.length; i++) {
+const cols = lines[i].match(/(".?"|[^",\s]+)(?=\s,|\s*$)/g) || lines[i].split(",");
+const clean = (c) => (c || "").trim().replace(/^"|"$/g, "");
+const name = clean(cols[idx("ProductName")]);
+if (!name) continue;
+parsed.push({
+id: Number(clean(cols[idx("ID")])) || i,
+name: name,
+strength: clean(cols[idx("Strength")]),
+size: clean(cols[idx("Size")]) || "Vial",
+cat: clean(cols[idx("Category")]) || "Uncategorized",
+stock: Number(clean(cols[idx("SinglesInStock")])) || 0,
+min: Number(clean(cols[idx("MinimumSingles")])) || 0,
+unitCost: clean(cols[idx("UnitCost")]),
+retailPrice: clean(cols[idx("RetailPrice")]),
+reorder: clean(cols[idx("ReorderFlag")]) === "YES",
+img: clean(cols[idx("ImageURL")])
+});
+}
+if (!parsed.length) return alert("Could not parse products from CSV.");
+items = parsed;
+saveItems();
+alert("Imported " + parsed.length + " products!");
+switchTab("list");
+};
+reader.readAsText(file);
+}
+function resetToDefaultCSV() {
+if (!confirm("Reset all counts back to your original uploaded CSV?")) return;
+items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+saveItems();
+switchTab("list");
+}
+renderCategories();
+renderList();
+  </script>
+</body>
+</html>
