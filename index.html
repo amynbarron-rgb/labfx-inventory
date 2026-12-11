@@ -418,132 +418,219 @@ cursor: pointer;
 }
 .nav-btn.active { color: var(--teal); }
 .nav-ico { font-size: 18px; }
-.hidden { display: none !important; }
+  </style>
+</head>
+<body>
 
+<header class="app-header">
+  <div class="brand-lockup">
+    <img src="https://cloudinary.com" alt="LABFX Inventory" style="width:36px;height:36px;border-radius:9px;object-fit:cover;" />
+    <div>
+      <div class="brand-text-top">LABFX RESEARCH</div>
+      <div class="brand-text-sub">Singles Inventory</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="icon-btn" type="button" onclick="switchTab('add')">+ Add</button>
+  </div>
+</header>
 
-LFX
+<main class="container">
+  <section id="tab-list">
+    <div class="overview-card">
+      <div class="ov-title">Inventory Overview</div>
+      <div class="ov-sub">Singles stock counts and optional valuation</div>
+      <div class="ov-hero-stat">
+        <span class="ov-hero-lbl">Total Units in Inventory</span>
+        <span class="ov-hero-val" id="ov-total-units">0</span>
+      </div>
+      <div class="ov-grid">
+        <div class="ov-mini">
+          <div class="ov-mini-lbl">Actual Inventory Cost</div>
+          <div class="ov-mini-val" id="ov-cost">—</div>
+        </div>
+        <div class="ov-mini">
+          <div class="ov-mini-lbl">Potential Revenue</div>
+          <div class="ov-mini-val" id="ov-rev">—</div>
+        </div>
+        <div class="ov-mini">
+          <div class="ov-mini-lbl">Potential Gross Profit</div>
+          <div class="ov-mini-val" id="ov-profit">—</div>
+        </div>
+      </div>
+    </div>
 
-LABFX RESEARCH
-Singles Inventory
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input id="search-input" class="search-input" type="search" placeholder="Search product, strength, or category..." oninput="renderList()" />
+    </div>
 
+    <div id="cat-pills" class="cat-scroll"></div>
 
+    <div class="list-meta">
+      <span id="showing-count">0 products</span>
+      <span id="low-count-badge" style="color:#b45309;"></span>
+    </div>
 
-+ Add
+    <div id="product-list" class="prod-list"></div>
+  </section>
 
-Inventory Overview
-Singles stock counts and optional valuation
+  <section id="tab-detail" class="hidden">
+    <div class="back-bar">
+      <button class="back-btn" type="button" onclick="closeDetail()">← Back to Inventory</button>
+    </div>
 
-Total Units in Inventory
-0
+    <div class="detail-hero">
+      <div id="det-img-box" class="detail-img"><img id="det-img" src="" alt="" /></div>
+      <div style="flex:1;min-width:0;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <h2 id="det-name" style="font-size:18px;font-weight:900;line-height:1.2;"></h2>
+          <button id="det-reorder-btn" class="reorder-pill" type="button" onclick="toggleDetailReorder()">• Reorder</button>
+        </div>
+        <div id="det-strength" style="font-size:14px;font-weight:700;color:#334155;margin-top:3px;"></div>
+        <div id="det-cat" style="font-size:12px;color:#64748b;margin-top:2px;"></div>
+      </div>
+    </div>
 
+    <div class="section-card">
+      <div class="sec-title">
+        <span>Singles Stock Adjustment</span>
+        <span id="det-warn-tag" style="font-size:11.5px;color:#b45309;"></span>
+      </div>
+      <div class="big-stock-box">
+        <div class="big-stock-lbl">Singles in Stock</div>
+        <div class="big-stock-num" id="det-stock">0</div>
+      </div>
+      <div class="mode-tabs">
+        <button id="btn-mode-add" class="mode-btn add-active" type="button" onclick="setAdjustMode('add')">+ Add Singles</button>
+        <button id="btn-mode-rem" class="mode-btn" type="button" onclick="setAdjustMode('remove')">- Remove Singles</button>
+      </div>
+      <div class="qty-row">
+        <input id="adj-qty" class="qty-input" type="number" min="1" inputmode="numeric" placeholder="Quantity" />
+        <button class="btn-primary" type="button" onclick="applyStockUpdate()">⇅ Update</button>
+      </div>
+    </div>
 
+    <div class="section-card">
+      <div class="sec-title"><span>Inventory Value (Optional)</span></div>
+      <div class="info-row"><span class="info-k">Total Cost</span><span class="info-v" id="det-val-cost">—</span></div>
+      <div class="info-row"><span class="info-k">Potential Revenue</span><span class="info-v" id="det-val-rev">—</span></div>
+      <div class="info-row"><span class="info-k">Potential Profit</span><span class="info-v" id="det-val-profit">—</span></div>
+    </div>
 
-Actual Inventory Cost
-—
+    <div class="section-card" id="det-info-card">
+      <div class="sec-title"><span>Product Information</span></div>
+      <div class="info-row"><span class="info-k">Size / Form</span><span class="info-v" id="det-info-size">—</span></div>
+      <div class="info-row"><span class="info-k">Strength</span><span class="info-v" id="det-info-strength">—</span></div>
+      <div class="info-row"><span class="info-k">Category</span><span class="info-v" id="det-info-cat">—</span></div>
+      <div class="info-row"><span class="info-k">Minimum Singles Alert</span><span class="info-v" id="det-info-min">0</span></div>
+      <div class="info-row"><span class="info-k">Unit Cost (Optional)</span><span class="info-v" id="det-info-ucost">—</span></div>
+      <div class="info-row"><span class="info-k">Retail Price (Optional)</span><span class="info-v" id="det-info-rprice">—</span></div>
 
+      <div style="margin-top:14px;">
+        <button class="btn-secondary" type="button" onclick="toggleEditForm(true)">✏️ Edit Product</button>
+        <button class="btn-danger" type="button" onclick="deleteCurrentProduct()">🗑️ Delete Product</button>
+      </div>
+    </div>
 
-Potential Revenue
-—
+    <div class="section-card hidden" id="det-edit-card">
+      <div class="sec-title"><span>Edit Product Details</span></div>
+      <div class="form-grp"><label class="form-lbl">Product Name *</label><input id="ed-name" class="form-inp" type="text" /></div>
+      <div class="form-grid-2">
+        <div class="form-grp"><label class="form-lbl">Strength (mg / mL / IU)</label><input id="ed-strength" class="form-inp" type="text" /></div>
+        <div class="form-grp"><label class="form-lbl">Size / Form</label><input id="ed-size" class="form-inp" type="text" placeholder="e.g. Vial, 10mL" /></div>
+      </div>
+      <div class="form-grp">
+        <label class="form-lbl">Category</label>
+        <input id="ed-cat" class="form-inp" list="cat-suggestions" />
+      </div>
+      <div class="form-grid-2">
+        <div class="form-grp"><label class="form-lbl">Singles in Stock</label><input id="ed-stock" class="form-inp" type="number" min="0" /></div>
+        <div class="form-grp"><label class="form-lbl">Minimum Singles Warning</label><input id="ed-min" class="form-inp" type="number" min="0" /></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-grp"><label class="form-lbl">Unit Cost ($ Optional)</label><input id="ed-ucost" class="form-inp" type="number" step="0.01" placeholder="Leave blank if unused" /></div>
+        <div class="form-grp"><label class="form-lbl">Retail Price ($ Optional)</label><input id="ed-rprice" class="form-inp" type="number" step="0.01" placeholder="Leave blank if unused" /></div>
+      </div>
+      <div class="form-grp"><label class="form-lbl">Image URL</label><input id="ed-img" class="form-inp" type="url" /></div>
+      <div class="form-grid-2">
+        <button class="btn-secondary" type="button" onclick="toggleEditForm(false)">Cancel</button>
+        <button class="btn-primary" type="button" onclick="saveProductEdits()">Save Changes</button>
+      </div>
+    </div>
+  </section>
 
+  <section id="tab-add" class="hidden">
+    <div class="section-card">
+      <div class="sec-title"><span>Add New Product (Singles)</span></div>
+      <div class="form-grp"><label class="form-lbl">Product Name *</label><input id="add-name" class="form-inp" type="text" placeholder="e.g. BPC-157" /></div>
+      <div class="form-grid-2">
+        <div class="form-grp"><label class="form-lbl">Strength</label><input id="add-strength" class="form-inp" type="text" placeholder="e.g. 10mg" /></div>
+        <div class="form-grp"><label class="form-lbl">Size / Form</label><input id="add-size" class="form-inp" type="text" placeholder="e.g. Vial" /></div>
+      </div>
+      <div class="form-grp">
+        <label class="form-lbl">Category *</label>
+        <input id="add-cat" class="form-inp" list="cat-suggestions" placeholder="Select or type category" />
+      </div>
+      <div class="form-grid-2">
+        <div class="form-grp"><label class="form-lbl">Starting Singles in Stock *</label><input id="add-stock" class="form-inp" type="number" min="0" value="0" /></div>
+        <div class="form-grp"><label class="form-lbl">Minimum Singles Alert</label><input id="add-min" class="form-inp" type="number" min="0" value="10" /></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-grp"><label class="form-lbl">Unit Cost ($ Optional)</label><input id="add-ucost" class="form-inp" type="number" step="0.01" placeholder="Optional" /></div>
+        <div class="form-grp"><label class="form-lbl">Retail Price ($ Optional)</label><input id="add-rprice" class="form-inp" type="number" step="0.01" placeholder="Optional" /></div>
+      </div>
+      <div class="form-grp"><label class="form-lbl">Cloudinary Image URL (Optional)</label><input id="add-img" class="form-inp" type="url" placeholder="https://cloudinary.com..." /></div>
+      <button class="btn-primary" type="button" onclick="createNewProduct()">+ Add Product to Inventory</button>
+    </div>
+  </section>
 
-Potential Gross Profit
-—
+  <section id="tab-csv" class="hidden">
+    <div class="section-card">
+      <div class="sec-title"><span>Backup &amp; Sync (CSV)</span></div>
+      <p style="font-size:13px;color:#475569;line-height:1.45;margin-bottom:12px;">
+        Export your live Singles counts to a CSV file anytime, or import a CSV spreadsheet to update your inventory.
+      </p>
+      <button class="btn-primary" type="button" onclick="exportCSV()" style="margin-bottom:10px;">⬇️ Export Singles Inventory CSV</button>
+      <label class="btn-secondary" style="display:block;text-align:center;">
+        ⬆️ Import CSV File
+        <input type="file" accept=".csv" style="display:none;" onchange="importCSV(event)" />
+      </label>
+      <button class="btn-danger" type="button" onclick="resetToDefaultCSV()" style="margin-top:16px;">Reset to Original CSV Counts</button>
+    </div>
+  </section>
+</main>
 
+<datalist id="cat-suggestions">
+  <option value="Metabolic"></option>
+  <option value="Healing & Recovery"></option>
+  <option value="Mitochondria"></option>
+  <option value="Cognitive & Neuro"></option>
+  <option value="GHRH"></option>
+  <option value="Reproductive"></option>
+  <option value="Body Composition"></option>
+  <option value="Water"></option>
+  <option value="Merchandise"></option>
+</datalist>
 
-🔍
+<nav class="bottom-nav">
+  <button id="nav-list" class="nav-btn active" type="button" onclick="switchTab('list')">
+    <span class="nav-ico">📦</span>
+    <span>Inventory</span>
+  </button>
+  <button id="nav-add" class="nav-btn" type="button" onclick="switchTab('add')">
+    <span class="nav-ico">➕</span>
+    <span>Add Product</span>
+  </button>
+  <button id="nav-csv" class="nav-btn" type="button" onclick="switchTab('csv')">
+    <span class="nav-ico">📄</span>
+    <span>CSV Backup</span>
+  </button>
+</nav>
 
-0 products
-
-← Back to Inventory
-• Reorder
-
-
-
-
-Singles Stock Adjustment
-
-
-
-Singles in Stock
-0
-
-
-+ Add Singles
-- Remove Singles
-
-
-
-⇅ Update
-
-Inventory Value (Optional)
-Total Cost—
-Potential Revenue—
-Potential Profit—
-Product Information
-Size / Form—
-Strength—
-Category—
-Minimum Singles Alert0
-Unit Cost (Optional)—
-Retail Price (Optional)—
-✏️ Edit Product
-🗑️ Delete Product
-
-Edit Product Details
-Product Name *
-
-Strength (mg / mL / IU)
-Size / Form
-
-Category
-Singles in Stock
-Minimum Singles Warning
-
-
-Unit Cost ($ Optional)
-Retail Price ($ Optional)
-
-Image URL
-
-Cancel
-Save Changes
-
-Add New Product (Singles)
-Product Name *
-
-Strength
-Size / Form
-
-Category *
-Starting Singles in Stock *
-Minimum Singles Alert
-
-
-Unit Cost ($ Optional)
-Retail Price ($ Optional)
-
-Cloudinary Image URL (Optional)
-+ Add Product to Inventory
-Backup & Sync (CSV)
-Export your live Singles counts to a CSV file anytime, or import a CSV spreadsheet to update your inventory.
-⬇️ Export Singles Inventory CSV
-⬆️ Import CSV File
-Reset to Original CSV Counts
-
-📦
-Inventory
-
-
-➕
-Add Product
-
-
-📄
-CSV Backup
-
+<script>
 const C = atob("aHR0cHM6Ly9yZXMuY2xvdWRpbmFyeS5jb20vcXBtb2I5dHEvaW1hZ2UvdXBsb2FkLw==");
 const STORAGE_KEY = "labfx_singles_inventory_v2";
-
 const DEFAULT_ITEMS = [
 
   { id: 1, name: "5-AMINO-1MQ", strength: "50 mg", size: "Vial", cat: "Metabolic", stock: 54, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "v1796328631/5_Amino_50.png" },
