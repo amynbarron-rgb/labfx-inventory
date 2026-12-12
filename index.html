@@ -2,12 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>LABFX Research — Inventory</title>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="LABFX Inv" />
-   <link rel="apple-touch-icon" href="https://res.cloudinary.com/qpmob9tq/image/upload/v1796160805/1B8C12DB-B561-488B-A59A-3CC92BB1D4EF.png" />
+  <link rel="apple-touch-icon" href="https://res.cloudinary.com/qpmob9tq/image/upload/v1796160805/1B8C12DB-B561-488B-A59A-3CC92BB1D4EF.png" />
   <link rel="icon" type="image/png" href="https://res.cloudinary.com/qpmob9tq/image/upload/v1796160805/1B8C12DB-B561-488B-A59A-3CC92BB1D4EF.png" />
 
   <style>
@@ -690,7 +693,7 @@ const DEFAULT_ITEMS = [
   { id: 52, name: "LFX PREP TOWEL", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796519954/Photoroom_20261205_171714.png" },
   { id: 53, name: "LFX TRAVELER CASE", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796520520/Photoroom_20261205_172633.png" },
   { id: 54, name: "LFX TINY CASE", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796520520/Photoroom_20261205_172600.png" },
-  { id: 55, name: "LFX ALL-IN WONDER CASE", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796520519/Photoroom_20261205_172658.png" }
+  { id: 55, name: "LFX ALL-IN WONDER CASE", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "", reorder: false, img: C + "e_trim/v1796520519/Photoroom_20261205_172658.png" },
   { id: 56, name: "LFX ALL-IN WONDER SIXTH MAN CASE", strength: "", size: "Single", cat: "Merchandise", stock: 0, min: 0, unitCost: "", retailPrice: "45", reorder: false, img: C + "e_trim/v1797095828/New_case.png" }
 ];
 
@@ -699,18 +702,28 @@ let activeCat = "All categories";
 let selectedId = null;
 let adjustMode = "add";
 function loadItems() {
-try {
-const raw = localStorage.getItem(STORAGE_KEY);
-if (raw) {
-const parsed = JSON.parse(raw);
-if (Array.isArray(parsed) && parsed.length) return parsed;
-}
-} catch (e) {}
-return JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) {
+        const existingIds = new Set(parsed.map(p => Number(p.id)));
+        const newOnes = DEFAULT_ITEMS.filter(d => !existingIds.has(Number(d.id)));
+        if (newOnes.length) {
+          const merged = [...parsed, ...JSON.parse(JSON.stringify(newOnes))];
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        }
+        return parsed;
+      }
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_ITEMS));
 }
 function saveItems() {
-localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
 }
+
 function fmtMoney(n) {
 return "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
