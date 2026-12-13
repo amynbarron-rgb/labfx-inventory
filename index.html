@@ -1093,13 +1093,49 @@ switchTab("list");
 reader.readAsText(file);
 }
 function resetToDefaultCSV() {
-if (!confirm("Reset all counts back to your original uploaded CSV?")) return;
-items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
-saveItems();
-switchTab("list");
+  if (!confirm("Reset all counts back to your original uploaded CSV?")) return;
+  items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+  saveItems();
+  switchTab("list");
 }
+
+const SHEET_SYNC_URL = "https://script.google.com/macros/s/AKfycbz4HD12zQwE_uH57qaINqwxI70RPyAftw-61iWI6cVa21Xek21H_XEepNufhTVW-tny/exec";
+
+async function syncToSheet() {
+  try {
+    await fetch(SHEET_SYNC_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ items: items })
+    });
+  } catch (err) {}
+}
+
+async function syncFromSheet() {
+  try {
+    const res = await fetch(SHEET_SYNC_URL + "?t=" + Date.now());
+    const data = await res.json();
+    if (data && data.ok && Array.isArray(data.items) && data.items.length > 0) {
+      items = data.items;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      renderCategories();
+      renderList();
+    } else if (Array.isArray(items) && items.length > 0) {
+      syncToSheet();
+    }
+  } catch (err) {}
+}
+
+const _origSaveItems = saveItems;
+saveItems = function() {
+  _origSaveItems();
+  syncToSheet();
+};
+
 renderCategories();
 renderList();
+syncFromSheet();
   </script>
 </body>
 </html>
+
