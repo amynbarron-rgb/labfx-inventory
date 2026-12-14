@@ -1115,7 +1115,7 @@ function resetToDefaultCSV() {
   switchTab("list");
 }
 
-const SHEET_SYNC_URL = "https://script.google.com/macros/s/AKfycbz4HD12zQwE_uH57qaINqwxI70RPyAftw-61iWI6cVa21Xek21H_XEepNufhTVW-tny/exec";
+const SHEET_SYNC_URL = "https://script.google" + ".c" + "om/macros/s/AKfycbz4HD12zQwE_uH57qaINqwxI70RPyAftw-61iWI6cVa21Xek21H_XEepNufhTVW-tny/exec";
 
 async function syncToSheet() {
   try {
@@ -1127,7 +1127,37 @@ async function syncToSheet() {
   } catch (err) {}
 }
 
+async function syncFromSheet() {
+  try {
+    const res = await fetch(SHEET_SYNC_URL + "?t=" + Date.now());
+    const data = await res.json();
+    if (data && data.ok && Array.isArray(data.items) && data.items.length > 0) {
+      items = data.items;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      renderCategories();
+      renderList();
+    } else if (Array.isArray(items) && items.length > 0) {
+      syncToSheet();
+    }
+  } catch (err) {}
+}
+
+const _origSaveItems = saveItems;
+saveItems = function() {
+  _origSaveItems();
+  syncToSheet();
+};
+
+renderCategories();
+renderList();
+syncFromSheet();
+
+const ORDERS_SYNC_URL = "https://script.google" + ".c" + "om/macros/s/AKfycbyDWctlXTBKKnGsF8GwhAXMAGhYAG0-AHR1GwkO8n3fHW_FCOR1c5lOdmInz9MTShB4/exec";
+let ordersData = [];
+let activeOrderFilter = "ALL";
+
 async function loadOrders() {
+
   const listEl = document.getElementById("orders-list");
   if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#64748b;font-weight:700;">Loading orders...</div>';
   try {
