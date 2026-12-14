@@ -604,6 +604,17 @@ cursor: pointer;
       <button class="btn-danger" type="button" onclick="resetToDefaultCSV()" style="margin-top:16px;">Reset to Original CSV Counts</button>
     </div>
   </section>
+
+     <section id="tab-orders" class="hidden">
+    <div class="section-card">
+      <div class="sec-title" style="display:flex;justify-content:space-between;align-items:center;">
+        <span>Customer Orders</span>
+        <button type="button" onclick="loadOrders()" style="background:#0f172a;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">↻ Refresh</button>
+      </div>
+      <div id="orders-filter-bar" style="display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;"></div>
+      <div id="orders-list"></div>
+    </div>
+  </section>
 </main>
 
 <datalist id="cat-suggestions">
@@ -622,6 +633,10 @@ cursor: pointer;
   <button id="nav-list" class="nav-btn active" type="button" onclick="switchTab('list')">
     <span class="nav-ico">📦</span>
     <span>Inventory</span>
+  </button>
+  <button id="nav-orders" class="nav-btn" type="button" onclick="switchTab('orders')">
+    <span class="nav-ico">🚚</span>
+    <span>Orders</span>
   </button>
   <button id="nav-add" class="nav-btn" type="button" onclick="switchTab('add')">
     <span class="nav-ico">➕</span>
@@ -1135,7 +1150,90 @@ saveItems = function() {
 renderCategories();
 renderList();
 syncFromSheet();
+
+  const ORDERS_SYNC_URL = "https://script.google.com/macros/s/AKfycbyDWctlXTBKKnGsF8GwhAXMAGhYAG0-AHR1GwkO8n3fHW_FCOR1c5lOdmInz9MTShB4/exec";
+let ordersData = [];
+let activeOrderFilter = "ALL";
+
+async function loadOrders() {
+  const listEl = document.getElementById("orders-list");
+  if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#64748b;font-weight:700;">Loading orders...</div>';
+  try {
+    const res = await fetch(ORDERS_SYNC_URL + "?action=list&t=" + Date.now());
+    const data = await res.json();
+    if (data && data.ok && Array.isArray(data.orders)) {
+      ordersData = data.orders;
+      renderOrders();
+    }
+  } catch (err) {
+    if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#dc2626;">Could not load orders.</div>';
+  }
+}
+
+function renderOrders() {
+  const bar = document.getElementById("orders-filter-bar");
+  if (bar) {
+    bar.replaceChildren();
+    ["ALL", "PENDING", "PAID", "SHIPPED"].forEach(f => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cat-pill" + (activeOrderFilter === f ? " active" : "");
+      btn.textContent = f === "ALL" ? "All Orders" : f;
+      btn.onclick = () => { activeOrderFilter = f; renderOrders(); };
+      bar.appendChild(btn);
+    });
+  }
+
+  const listEl = document.getElementById("orders-list");
+  if (!listEl) return;
+  listEl.replaceChildren();
+
+  const shown = ordersData.filter(o => activeOrderFilter === "ALL" || o.status === activeOrderFilter);
+  if (!shown.length) {
+    listEl.innerHTML = '<div style="text-align:center;padding:24px;color:#64748b;">No orders in this filter.</div>';
+    return;
+  }
+
+  shown.forEach(o => {
+    const card = document.createElement("div");
+    card.className = "p-card";
+    card.style.cursor = "default";
+    const badgeColor = o.status === "SHIPPED" ? "#16a34a" : (o.status === "PAID" ? "#0d9488" : "#d97706");
+
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <strong style="font-size:15px;color:#0f172a;">${o.orderNumber || "Order"} — ${o.name || ""}</strong>
+        <span style="background:${badgeColor};color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;">${o.status}</span>
+      </div>
+      <div style="font-size:12.5px;color:#334155;margin-bottom:4px;"><strong>Total:</strong> $${Number(o.total || 0).toFixed(2)} • <strong>Method:</strong> ${o.paymentMethod || "—"} • <strong>Pts:</strong> +${o.pointsEarned || 0}</div>
+      <div style="font-size:12px;color:#475569;margin-bottom:6px;"><strong>Ship To:</strong> ${o.address || "—"}</div>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-size:12px;color:#1e293b;white-space:pre-line;margin-bottom:10px;">${o.items || ""}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        ${o.status === "PENDING" ? `<button type="button" onclick="updateOrderRow(${o.row}, 'PAID')" style="background:#0d9488;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;">✓ Mark Paid</button>` : ""}
+        <input id="trk-${o.row}" type="text" value="${o.tracking || ""}" placeholder="Enter Tracking #" style="flex:1;min-width:140px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:12.5px;">
+        <button type="button" onclick="shipOrderRow(${o.row})" style="background:#0f172a;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;">🚚 Save & Ship</button>
+      </div>
+    `;
+    listEl.appendChild(card);
+  });
+}
+
+async function updateOrderRow(row, status, tracking) {
+  const params = new URLSearchParams({ action: "update", row: String(row), t: String(Date.now()) });
+  if (status) params.set("status", status);
+  if (tracking !== undefined) params.set("tracking", tracking);
+  await fetch(ORDERS_SYNC_URL + "?" + params.toString());
+  await loadOrders();
+}
+
+function shipOrderRow(row) {
+  const inp = document.getElementById("trk-" + row);
+  const trk = inp ? inp.value.trim() : "";
+  if (!trk) return alert("Enter a tracking number first.");
+  updateOrderRow(row, "SHIPPED", trk);
+}
   </script>
 </body>
 </html>
 
+ 
