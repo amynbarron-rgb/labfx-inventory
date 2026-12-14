@@ -1203,6 +1203,9 @@ function renderOrders() {
     card.className = "p-card";
     card.style.cursor = "default";
     const badgeColor = o.status === "SHIPPED" ? "#16a34a" : (o.status === "PAID" ? "#0d9488" : "#d97706");
+    const totalPts = Number(o.totalPoints) || 0;
+    const usedPts = Number(o.usedPoints) || 0;
+    const remPts = Number(o.remainingPoints) || 0;
 
     card.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -1211,6 +1214,9 @@ function renderOrders() {
       </div>
       <div style="font-size:12.5px;color:#334155;margin-bottom:4px;"><strong>Total:</strong> $${Number(o.total || 0).toFixed(2)} • <strong>Method:</strong> ${o.paymentMethod || "—"} • <strong>Pts:</strong> +${o.pointsEarned || 0}</div>
       <div style="font-size:12px;color:#475569;margin-bottom:6px;"><strong>Ship To:</strong> ${o.address || "—"}</div>
+      <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:6px 10px;font-size:12px;color:#0f766e;margin-bottom:8px;">
+        🏆 <strong>Points:</strong> Total ${totalPts} • Used ${usedPts} • <strong>Remaining ${remPts}</strong>
+      </div>
       <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-size:12px;color:#1e293b;white-space:pre-line;margin-bottom:10px;">${o.items || ""}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         ${o.status === "PENDING" ? `<button type="button" onclick="updateOrderRow(${o.row}, 'PAID')" style="background:#0d9488;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;">✓ Mark Paid</button>` : ""}
