@@ -404,7 +404,7 @@ right: 0;
 background: #ffffff;
 border-top: 1px solid var(--line);
 display: grid;
-grid-template-columns: repeat(3, 1fr);
+grid-template-columns: repeat(4, 1fr);
 padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
 z-index: 40;
 }
@@ -883,21 +883,22 @@ document.getElementById("showing-count").textContent = "Showing " + shown + (sho
 document.getElementById("low-count-badge").textContent = lowCount > 0 ? lowCount + " low/out of stock" : "";
 }
 function switchTab(tab) {
-  ["list", "detail", "add", "csv"].forEach(t => {
+  ["list", "orders", "detail", "add", "csv"].forEach(t => {
     const sec = document.getElementById("tab-" + t);
     if (sec) sec.classList.toggle("hidden", t !== tab);
   });
-  ["list", "add", "csv"].forEach(t => {
+  ["list", "orders", "add", "csv"].forEach(t => {
     const nav = document.getElementById("nav-" + t);
     if (nav) nav.classList.toggle("active", t === tab);
   });
   if (tab === "list") {
     renderCategories();
     renderList();
+  } else if (tab === "orders") {
+    loadOrders();
   }
   window.scrollTo(0, 0);
 }
-
 function openDetail(id) {
   selectedId = id;
   const p = items.find(x => String(x.id) === String(id));
@@ -1126,35 +1127,6 @@ async function syncToSheet() {
   } catch (err) {}
 }
 
-async function syncFromSheet() {
-  try {
-    const res = await fetch(SHEET_SYNC_URL + "?t=" + Date.now());
-    const data = await res.json();
-    if (data && data.ok && Array.isArray(data.items) && data.items.length > 0) {
-      items = data.items;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-      renderCategories();
-      renderList();
-    } else if (Array.isArray(items) && items.length > 0) {
-      syncToSheet();
-    }
-  } catch (err) {}
-}
-
-const _origSaveItems = saveItems;
-saveItems = function() {
-  _origSaveItems();
-  syncToSheet();
-};
-
-renderCategories();
-renderList();
-syncFromSheet();
-
-  const ORDERS_SYNC_URL = "https://script.google.com/macros/s/AKfycbyDWctlXTBKKnGsF8GwhAXMAGhYAG0-AHR1GwkO8n3fHW_FCOR1c5lOdmInz9MTShB4/exec";
-let ordersData = [];
-let activeOrderFilter = "ALL";
-
 async function loadOrders() {
   const listEl = document.getElementById("orders-list");
   if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#64748b;font-weight:700;">Loading orders...</div>';
@@ -1164,9 +1136,11 @@ async function loadOrders() {
     if (data && data.ok && Array.isArray(data.orders)) {
       ordersData = data.orders;
       renderOrders();
+    } else if (listEl) {
+      listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#dc2626;font-size:12px;">Script response: ' + JSON.stringify(data) + '</div>';
     }
   } catch (err) {
-    if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#dc2626;">Could not load orders.</div>';
+    if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#dc2626;">Error: ' + err.message + '</div>';
   }
 }
 
@@ -1236,4 +1210,3 @@ function shipOrderRow(row) {
 </body>
 </html>
 
- 
