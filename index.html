@@ -1178,7 +1178,7 @@ function renderOrders() {
   const bar = document.getElementById("orders-filter-bar");
   if (bar) {
     bar.replaceChildren();
-    ["ALL", "PENDING", "PAID", "SHIPPED"].forEach(f => {
+    ["ALL", "PENDING", "PAID", "SHIPPED", "CANCELED"].forEach(f => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "cat-pill" + (activeOrderFilter === f ? " active" : "");
@@ -1202,7 +1202,10 @@ function renderOrders() {
     const card = document.createElement("div");
     card.className = "p-card";
     card.style.cursor = "default";
-    const badgeColor = o.status === "SHIPPED" ? "#16a34a" : (o.status === "PAID" ? "#0d9488" : "#d97706");
+    const badgeColor = o.status === "SHIPPED"
+      ? "#16a34a"
+      : (o.status === "PAID" ? "#0d9488" : (o.status === "CANCELED" ? "#dc2626" : "#d97706"));
+    const canCancel = (o.status === "PENDING" || o.status === "PAID");
     const totalPts = Number(o.totalPoints) || 0;
     const usedPts = Number(o.usedPoints) || 0;
     const remPts = Number(o.remainingPoints) || 0;
@@ -1220,6 +1223,7 @@ function renderOrders() {
       <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-size:12px;color:#1e293b;white-space:pre-line;margin-bottom:10px;">${o.items || ""}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         ${o.status === "PENDING" ? `<button type="button" onclick="updateOrderRow(${o.row}, 'PAID')" style="background:#0d9488;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;">✓ Mark Paid</button>` : ""}
+        ${canCancel ? `<button type="button" onclick="if(confirm('Cancel ${o.orderNumber} and reverse points?')) updateOrderRow(${o.row}, 'CANCELED')" style="background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;">✕ Cancel</button>` : ""}
         <input id="trk-${o.row}" type="text" value="${o.tracking || ""}" placeholder="Enter Tracking #" style="flex:1;min-width:140px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:12.5px;">
         <button type="button" onclick="shipOrderRow(${o.row})" style="background:#0f172a;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;">🚚 Save & Ship</button>
       </div>
@@ -1227,6 +1231,7 @@ function renderOrders() {
     listEl.appendChild(card);
   });
 }
+
 
 async function updateOrderRow(row, status, tracking) {
   const params = new URLSearchParams({ action: "update", row: String(row), t: String(Date.now()) });
