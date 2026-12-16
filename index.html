@@ -557,7 +557,16 @@ cursor: pointer;
         <div class="form-grp"><label class="form-lbl">Unit Cost ($ Optional)</label><input id="ed-ucost" class="form-inp" type="number" step="0.01" placeholder="Leave blank if unused" /></div>
         <div class="form-grp"><label class="form-lbl">Retail Price ($ Optional)</label><input id="ed-rprice" class="form-inp" type="number" step="0.01" placeholder="Leave blank if unused" /></div>
       </div>
-      <div class="form-grp"><label class="form-lbl">Image URL</label><input id="ed-img" class="form-inp" type="url" /></div>
+      <div class="form-grp">
+        <label class="form-lbl">Product Photo / Image URL</label>
+        <input id="ed-img" class="form-inp" type="url" />
+        <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
+          <label for="ed-file" style="display:inline-block;padding:9px 14px;border-radius:10px;border:1.5px solid #00e5ff;background:rgba(0,229,255,0.12);color:#00e5ff;font-size:12.5px;font-weight:800;cursor:pointer;">📷 Choose Photo from Phone</label>
+          <input id="ed-file" type="file" accept="image/*" style="display:none;" onchange="uploadPhotoToCloudinary(this, 'ed-img', 'ed-img-status', 'ed-img-prev')" />
+          <span id="ed-img-status" style="font-size:11.5px;color:#94a3b8;"></span>
+        </div>
+        <img id="ed-img-prev" src="" alt="" style="display:none;width:64px;height:64px;object-fit:contain;border-radius:10px;margin-top:8px;background:#041518;border:1px solid #164e63;padding:4px;" />
+      </div>
       <div class="form-grid-2">
         <button class="btn-secondary" type="button" onclick="toggleEditForm(false)">Cancel</button>
         <button class="btn-primary" type="button" onclick="saveProductEdits()">Save Changes</button>
@@ -585,7 +594,16 @@ cursor: pointer;
         <div class="form-grp"><label class="form-lbl">Unit Cost ($ Optional)</label><input id="add-ucost" class="form-inp" type="number" step="0.01" placeholder="Optional" /></div>
         <div class="form-grp"><label class="form-lbl">Retail Price ($ Optional)</label><input id="add-rprice" class="form-inp" type="number" step="0.01" placeholder="Optional" /></div>
       </div>
-      <div class="form-grp"><label class="form-lbl">Cloudinary Image URL (Optional)</label><input id="add-img" class="form-inp" type="url" placeholder="https://cloudinary.com..." /></div>
+      <div class="form-grp">
+        <label class="form-lbl">Product Photo / Cloudinary URL (Optional)</label>
+        <input id="add-img" class="form-inp" type="url" placeholder="https://cloudinary.com..." />
+        <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
+          <label for="add-file" style="display:inline-block;padding:9px 14px;border-radius:10px;border:1.5px solid #00e5ff;background:rgba(0,229,255,0.12);color:#00e5ff;font-size:12.5px;font-weight:800;cursor:pointer;">📷 Choose Photo from Phone</label>
+          <input id="add-file" type="file" accept="image/*" style="display:none;" onchange="uploadPhotoToCloudinary(this, 'add-img', 'add-img-status', 'add-img-prev')" />
+          <span id="add-img-status" style="font-size:11.5px;color:#94a3b8;"></span>
+        </div>
+        <img id="add-img-prev" src="" alt="" style="display:none;width:64px;height:64px;object-fit:contain;border-radius:10px;margin-top:8px;background:#041518;border:1px solid #164e63;padding:4px;" />
+      </div>
       <button class="btn-primary" type="button" onclick="createNewProduct()">+ Add Product to Inventory</button>
     </div>
   </section>
@@ -1001,6 +1019,50 @@ document.getElementById("ed-rprice").value = p.retailPrice ?? "";
 document.getElementById("ed-img").value = p.img || "";
 }
 }
+ async function uploadPhotoToCloudinary(fileInput, urlInputId, statusId, prevId) {
+  const file = fileInput.files && fileInput.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById(statusId);
+  const urlEl = document.getElementById(urlInputId);
+  const prevEl = document.getElementById(prevId);
+
+  if (statusEl) {
+    statusEl.style.color = "#00e5ff";
+    statusEl.textContent = "Uploading photo...";
+  }
+
+  try {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("upload_preset", "Labfx-pics");
+
+    const uploadUrl = "https://api.cloudinary" + ".com/v1_1/qpmob9tq/image/upload";
+    const res = await fetch(uploadUrl, {
+      method: "POST",
+      body: fd
+    });
+    const data = await res.json();
+    if (!data.secure_url) throw new Error((data.error && data.error.message) || "Upload failed");
+
+    if (urlEl) urlEl.value = data.secure_url;
+    if (prevEl) {
+      prevEl.src = data.secure_url;
+      prevEl.style.display = "block";
+    }
+    if (statusEl) {
+      statusEl.style.color = "#4ade80";
+      statusEl.textContent = "✓ Uploaded!";
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.style.color = "#f87171";
+      statusEl.textContent = "Error: " + err.message;
+    }
+  } finally {
+    fileInput.value = "";
+  }
+}
+ 
 function saveProductEdits() {
 const p = items.find(x => x.id === selectedId);
 if (!p) return;
