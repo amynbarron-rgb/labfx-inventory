@@ -1296,9 +1296,14 @@ function renderOrders() {
 
 
 function deductOrRestoreOrderStock(orderObj, direction) {
-  // direction: -1 when shipping (deduct), +1 when canceling a shipped order (restore)
   if (!orderObj || !orderObj.items) return 0;
   let totalVialsChanged = 0;
+  const summary = [];
+
+  const normalize = (str) =>
+    String(str || "")
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "");
 
   const lines = String(orderObj.items)
     .split(/\s*\|\s*|\n+/)
@@ -1306,39 +1311,56 @@ function deductOrRestoreOrderStock(orderObj, direction) {
     .filter(Boolean);
 
   lines.forEach(line => {
-    const m = line.match(/^(\d+)\s*x\s+(.+?)(?:\s+\(([^)]+)\))?\s+\[([^\]]+)\]/i);
-    if (!m) return;
+    let clean = line.replace(/\s*[=-]\s*\$?[\d.,]+\s*$/, "").trim();
 
-    const orderQty = parseInt(m[1], 10) || 0;
-    const rawName = (m[2] || "").trim().toUpperCase();
-    const rawStrength = (m[3] || "").trim().toLowerCase().replace(/\s+/g, "");
-    const packLabel = (m[4] || "Single").trim();
-
-    let packMult = 1;
-    const packMatch = packLabel.match(/(\d+)\s*pack/i);
-    if (packMatch) packMult = parseInt(packMatch[1], 10) || 1;
-
-    const singlesDelta = orderQty * packMult * direction;
-    if (!singlesDelta) return;
-
-    let prod = items.find(p =>
-      (p.name || "").trim().toUpperCase() === rawName &&
-      (p.strength || "").trim().toLowerCase().replace(/\s+/g, "") === rawStrength
-    );
-    if (!prod) {
-      prod = items.find(p => (p.name || "").trim().toUpperCase() === rawName);
+    let orderQty = 1;
+    const qtyMatch = clean.match(/^(\d+)\s*x\s*[-–:]?\s*(.+)$/i);
+    if (qtyMatch) {
+      orderQty = parseInt(qtyMatch[1], 10) || 1;
+      clean = qtyMatch[2].trim();
     }
 
-    if (prod) {
+    let packMult = 1;
+    if (/10\s*-?\s*pack/i.test(clean)) packMult = 10;
+    else if (/6\s*-?\s*pack/i.test(clean)) packMult = 6;
+    else if (/3\s*-?\s*pack/i.test(clean)) packMult = 3;
+
+    const cleanCore = clean
+      .replace(/\[[^\]]*\]/g, "")
+      .replace(/\b(single|3\s*-?\s*pack|6\s*-?\s*pack|10\s*-?\s*pack)\b/gi, "")
+      .trim();
+
+    const normLine = normalize(cleanCore);
+
+    let prod = items.find(p => {
+      const nName = normalize(p.name);
+      const nStr = normalize(p.strength);
+      return nName && nStr && normLine.includes(nName) && normLine.includes(nStr);
+    });
+
+    if (!prod) {
+      const sortedByLen = [...items].sort((a, b) => normalize(b.name).length - normalize(a.name).length);
+      prod = sortedByLen.find(p => {
+        const nName = normalize(p.name);
+        return nName && normLine.includes(nName);
+      });
+    }
+
+    const singlesDelta = orderQty * packMult * direction;
+    if (prod && singlesDelta) {
       const cur = Number(prod.stock) || 0;
       prod.stock = Math.max(0, cur + singlesDelta);
       totalVialsChanged += Math.abs(singlesDelta);
+      summary.push(`${prod.name}${prod.strength ? " (" + prod.strength + ")" : ""}: ${cur} → ${prod.stock}`);
     }
   });
 
   if (totalVialsChanged > 0) {
     saveItems();
     renderList();
+    alert("✓ Inventory Updated:\n" + summary.join("\n"));
+  } else {
+    alert("⚠️ Could not match order item to inventory:\n" + orderObj.items);
   }
   return totalVialsChanged;
 }
@@ -1363,11 +1385,22 @@ async function updateOrderRow(row, status, tracking) {
   await loadOrders();
 }
 
-function shipOrderRow(row) {
+async function shipOrderRow(row, btnEl) {
   const inp = document.getElementById("trk-" + row);
   const trk = inp ? inp.value.trim() : "";
   if (!trk) return alert("Enter a tracking number first.");
-  updateOrderRow(row, "SHIPPED", trk);
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = "Shipping...";
+  }
+  try {
+    await updateOrderRow(row, "SHIPPED", trk);
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = "🚚 Save & Ship";
+    }
+  }
 }
   </script>
 </body>
