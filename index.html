@@ -1295,11 +1295,71 @@ function renderOrders() {
 }
 
 
+function deductOrRestoreOrderStock(orderObj, direction) {
+  // direction: -1 when shipping (deduct), +1 when canceling a shipped order (restore)
+  if (!orderObj || !orderObj.items) return 0;
+  let totalVialsChanged = 0;
+
+  const lines = String(orderObj.items)
+    .split(/\s*\|\s*|\n+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  lines.forEach(line => {
+    const m = line.match(/^(\d+)\s*x\s+(.+?)(?:\s+\(([^)]+)\))?\s+\[([^\]]+)\]/i);
+    if (!m) return;
+
+    const orderQty = parseInt(m[1], 10) || 0;
+    const rawName = (m[2] || "").trim().toUpperCase();
+    const rawStrength = (m[3] || "").trim().toLowerCase().replace(/\s+/g, "");
+    const packLabel = (m[4] || "Single").trim();
+
+    let packMult = 1;
+    const packMatch = packLabel.match(/(\d+)\s*pack/i);
+    if (packMatch) packMult = parseInt(packMatch[1], 10) || 1;
+
+    const singlesDelta = orderQty * packMult * direction;
+    if (!singlesDelta) return;
+
+    let prod = items.find(p =>
+      (p.name || "").trim().toUpperCase() === rawName &&
+      (p.strength || "").trim().toLowerCase().replace(/\s+/g, "") === rawStrength
+    );
+    if (!prod) {
+      prod = items.find(p => (p.name || "").trim().toUpperCase() === rawName);
+    }
+
+    if (prod) {
+      const cur = Number(prod.stock) || 0;
+      prod.stock = Math.max(0, cur + singlesDelta);
+      totalVialsChanged += Math.abs(singlesDelta);
+    }
+  });
+
+  if (totalVialsChanged > 0) {
+    saveItems();
+    renderList();
+  }
+  return totalVialsChanged;
+}
+
 async function updateOrderRow(row, status, tracking) {
+  const existingOrder = ordersData.find(o => Number(o.row) === Number(row));
+  const prevStatus = existingOrder ? String(existingOrder.status || "").toUpperCase() : "";
+
   const params = new URLSearchParams({ action: "update", row: String(row), t: String(Date.now()) });
   if (status) params.set("status", status);
   if (tracking !== undefined) params.set("tracking", tracking);
   await fetch(ORDERS_SYNC_URL + "?" + params.toString());
+
+  if (existingOrder) {
+    if (status === "SHIPPED" && prevStatus !== "SHIPPED") {
+      deductOrRestoreOrderStock(existingOrder, -1);
+    } else if (status === "CANCELED" && prevStatus === "SHIPPED") {
+      deductOrRestoreOrderStock(existingOrder, +1);
+    }
+  }
+
   await loadOrders();
 }
 
@@ -1312,4 +1372,3 @@ function shipOrderRow(row) {
   </script>
 </body>
 </html>
-
