@@ -427,6 +427,22 @@ cursor: pointer;
 </head>
 <body>
 
+<!-- LABFX Custom Private Lock Screen -->
+<div id="lfxLockOverlay" style="position:fixed; inset:0; z-index:99999; background:#050b0e; display:flex; align-items:center; justify-content:center; padding:20px; font-family:system-ui,-apple-system,sans-serif;">
+  <div style="width:100%; max-width:380px; background:#0b151a; border:1px solid #134e4a; border-radius:16px; padding:32px 24px; box-shadow:0 0 30px rgba(13,148,136,0.2); text-align:center;">
+    <img src="https://res.cloudinary.com/qpmob9tq/image/upload/v1797267301/image_17dc6174.jpg" alt="LABFX Research" style="max-width:210px; height:auto; margin:0 auto 14px; display:block; border-radius:8px;" />
+    <div style="color:#14b8a6; font-size:12px; font-weight:700; letter-spacing:2px; text-transform:uppercase; margin-bottom:24px;">Private Inventory Portal</div>
+    <form onsubmit="unlockPortal(event)">
+      <input id="lfxPassInput" type="password" placeholder="Enter password" required style="width:100%; box-sizing:border-box; padding:14px 16px; background:#050b0e; border:1px solid #0d9488; border-radius:10px; color:#f8fafc; font-size:16px; outline:none; margin-bottom:14px;" />
+      <button id="lfxUnlockBtn" type="submit" style="width:100%; padding:14px; background:#0d9488; color:#ffffff; border:none; border-radius:10px; font-size:16px; font-weight:700; cursor:pointer;">Unlock Portal</button>
+    </form>
+    <div id="lfxLockError" style="color:#f87171; font-size:13px; margin-top:12px; min-height:18px;"></div>
+  </div>
+</div>
+
+<!-- Log Out Button -->
+<button id="lfxLogoutBtn" type="button" onclick="logoutPortal()" style="display:none; position:fixed; top:12px; right:12px; z-index:9998; background:#0b151a; color:#94a3b8; border:1px solid #134e4a; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer;">Log Out</button>
+
 <header class="app-header">
   <div class="brand-lockup">
    <img id="hdr-icon" src="" alt="LABFX Inventory" style="width:36px;height:36px;border-radius:9px;object-fit:cover;" />
@@ -441,6 +457,7 @@ cursor: pointer;
 </header>
 
 <main class="container">
+
   <section id="tab-list">
     <div class="overview-card">
       <div class="ov-title">Inventory Overview</div>
@@ -1178,21 +1195,61 @@ function resetToDefaultCSV() {
 }
 
 const SHEET_SYNC_URL = "https://script.google" + ".c" + "om/macros/s/AKfycbz4HD12zQwE_uH57qaINqwxI70RPyAftw-61iWI6cVa21Xek21H_XEepNufhTVW-tny/exec";
+const PASS_STORAGE_KEY = "lfx_inventory_admin_pass";
+
+function getAdminPass() {
+  return localStorage.getItem(PASS_STORAGE_KEY) || "";
+}
+
+function showLockScreen(msg) {
+  localStorage.removeItem(PASS_STORAGE_KEY);
+  document.getElementById("lfxLogoutBtn").style.display = "none";
+  document.getElementById("lfxLockOverlay").style.display = "flex";
+  document.getElementById("lfxLockError").textContent = msg || "";
+}
+
+function hideLockScreen() {
+  document.getElementById("lfxLockOverlay").style.display = "none";
+  document.getElementById("lfxLogoutBtn").style.display = "block";
+  document.getElementById("lfxLockError").textContent = "";
+}
+
+function logoutPortal() {
+  document.getElementById("lfxPassInput").value = "";
+  showLockScreen("");
+}
 
 async function syncToSheet() {
+  const pass = getAdminPass();
+  if (!pass) return;
   try {
     await fetch(SHEET_SYNC_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ items: items })
+      body: JSON.stringify({ pass: pass, items: items })
     });
   } catch (err) {}
 }
 
-async function syncFromSheet() {
+async function syncFromSheet(testPass, isManualAttempt) {
+  const pass = (testPass !== undefined ? testPass : getAdminPass()).trim();
+  if (!pass) {
+    showLockScreen("");
+    return false;
+  }
+
   try {
-    const res = await fetch(SHEET_SYNC_URL + "?t=" + Date.now());
+    const res = await fetch(SHEET_SYNC_URL + "?pass=" + encodeURIComponent(pass) + "&t=" + Date.now());
     const data = await res.json();
+
+    if (data && data.error === "Unauthorized") {
+      showLockScreen(isManualAttempt ? "Incorrect password. Please try again." : "");
+      return false;
+    }
+
+    localStorage.setItem(PASS_STORAGE_KEY, pass);
+    hideLockScreen();
+
     if (data && data.ok && Array.isArray(data.items) && data.items.length > 0) {
       items = data.items;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
@@ -1201,7 +1258,30 @@ async function syncFromSheet() {
     } else if (Array.isArray(items) && items.length > 0) {
       syncToSheet();
     }
-  } catch (err) {}
+    return true;
+  } catch (err) {
+    if (isManualAttempt) {
+      document.getElementById("lfxLockError").textContent = "Connection error. Please try again.";
+    }
+    return false;
+  }
+}
+
+async function unlockPortal(e) {
+  e.preventDefault();
+  const btn = document.getElementById("lfxUnlockBtn");
+  const pass = document.getElementById("lfxPassInput").value.trim();
+  if (!pass) return;
+
+  btn.disabled = true;
+  btn.textContent = "Verifying...";
+  document.getElementById("lfxLockError").textContent = "";
+
+  const ok = await syncFromSheet(pass, true);
+  if (ok && typeof loadOrders === "function") loadOrders();
+
+  btn.disabled = false;
+  btn.textContent = "Unlock Portal";
 }
 
 const _origSaveItems = saveItems;
@@ -1210,9 +1290,15 @@ saveItems = function() {
   syncToSheet();
 };
 
-renderCategories();
-renderList();
-syncFromSheet();
+(async function initPortal() {
+  const savedPass = getAdminPass();
+  if (savedPass) {
+    await syncFromSheet(savedPass, false);
+  } else {
+    showLockScreen("");
+  }
+})();
+
 
 const ORDERS_SYNC_URL = "https://script.google.com/macros/s/AKfycbyDWctlXTBKKnGsF8GwhAXMAGhYAG0-AHR1GwkO8n3fHW_FCOR1c5lOdmInz9MTShB4/exec";
 let ordersData = [];
