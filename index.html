@@ -932,12 +932,21 @@ function switchTab(tab) {
   } else if (tab === "orders") {
     loadOrders();
   }
-  window.scrollTo(0, 0);
+   window.scrollTo(0, 0);
 }
+
+let listScrollY = 0;
+
 function openDetail(id) {
+
   selectedId = id;
   const p = items.find(x => String(x.id) === String(id));
   if (!p) return;
+
+  const tabList = document.getElementById("tab-list");
+  if (tabList && !tabList.classList.contains("hidden")) {
+    listScrollY = window.scrollY;
+  }
 
   const infoCard = document.getElementById("det-info-card");
   const editCard = document.getElementById("det-edit-card");
@@ -989,9 +998,13 @@ function refreshDetailNumbers() {
   setTxt("det-info-rprice", hasRP ? fmtMoney(Number(p.retailPrice)) : "Not set");
 }
 function closeDetail() {
-selectedId = null;
-switchTab("list");
+  selectedId = null;
+  switchTab("list");
+  requestAnimationFrame(() => {
+    window.scrollTo({ top: listScrollY, behavior: "instant" });
+  });
 }
+
 function toggleDetailReorder() {
 const p = items.find(x => x.id === selectedId);
 if (!p) return;
@@ -1079,24 +1092,28 @@ async function uploadPhotoToCloudinary(fileInput, urlInputId, statusId, prevId) 
     fileInput.value = "";
   }
 }
- 
 function saveProductEdits() {
-const p = items.find(x => x.id === selectedId);
-if (!p) return;
-const name = document.getElementById("ed-name").value.trim();
-if (!name) return alert("Product Name is required.");
-p.name = name;
-p.strength = document.getElementById("ed-strength").value.trim();
-p.size = document.getElementById("ed-size").value.trim();
-p.cat = document.getElementById("ed-cat").value.trim() || "Uncategorized";
-p.stock = Math.max(0, parseInt(document.getElementById("ed-stock").value, 10) || 0);
-p.min = Math.max(0, parseInt(document.getElementById("ed-min").value, 10) || 0);
-p.unitCost = document.getElementById("ed-ucost").value.trim();
-p.retailPrice = document.getElementById("ed-rprice").value.trim();
-p.img = document.getElementById("ed-img").value.trim();
-saveItems();
-openDetail(p.id);
+  const p = items.find(x => x.id === selectedId);
+  if (!p) return;
+  const name = document.getElementById("ed-name").value.trim();
+  if (!name) return alert("Product Name is required.");
+  const savedScrollY = window.scrollY;
+  p.name = name;
+  p.strength = document.getElementById("ed-strength").value.trim();
+  p.size = document.getElementById("ed-size").value.trim();
+  p.cat = document.getElementById("ed-cat").value.trim() || "Uncategorized";
+  p.stock = Math.max(0, parseInt(document.getElementById("ed-stock").value, 10) || 0);
+  p.min = Math.max(0, parseInt(document.getElementById("ed-min").value, 10) || 0);
+  p.unitCost = document.getElementById("ed-ucost").value.trim();
+  p.retailPrice = document.getElementById("ed-rprice").value.trim();
+  p.img = document.getElementById("ed-img").value.trim();
+  saveItems();
+  openDetail(p.id);
+  requestAnimationFrame(() => {
+    window.scrollTo({ top: savedScrollY, behavior: "instant" });
+  });
 }
+
 function deleteCurrentProduct() {
 const p = items.find(x => x.id === selectedId);
 if (!p) return;
