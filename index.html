@@ -1529,5 +1529,299 @@ async function pickupOrderRow(row, btnEl) {
   }
 }
   </script>
+  <script>
+(function initIncomingPOsAndOrderSearch() {
+  // 1. Add "Incoming POs" button right next to your existing "CSV" tab button
+  const csvBtn = document.getElementById("nav-csv");
+  if (csvBtn && !document.getElementById("nav-pos")) {
+    const posBtn = csvBtn.cloneNode(true);
+    posBtn.id = "nav-pos";
+    posBtn.textContent = "Incoming POs";
+    posBtn.classList.remove("active");
+    posBtn.setAttribute("onclick", "switchTab('pos')");
+    csvBtn.parentNode.insertBefore(posBtn, csvBtn.nextSibling);
+  }
+
+  // 2. Inject the Search + Date Range bar right above your Orders filter bar
+  const ordersBar = document.getElementById("orders-filter-bar");
+  if (ordersBar && !document.getElementById("orderSearchInput")) {
+    const searchWrap = document.createElement("div");
+    searchWrap.style.cssText = "margin-bottom:10px;display:flex;flex-direction:column;gap:6px;";
+    searchWrap.innerHTML = `
+      <input type="text" id="orderSearchInput" placeholder="Search order #, customer, email, status, or item..." oninput="renderOrders()" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid #cbd5e1;font-size:13.5px;box-sizing:border-box;">
+      <div style="display:flex;gap:6px;align-items:center;">
+        <input type="date" id="orderStartDate" onchange="renderOrders()" style="flex:1;padding:7px 8px;border-radius:8px;border:1px solid #cbd5e1;font-size:12.5px;">
+        <span style="color:#64748b;font-size:12px;">to</span>
+        <input type="date" id="orderEndDate" onchange="renderOrders()" style="flex:1;padding:7px 8px;border-radius:8px;border:1px solid #cbd5e1;font-size:12.5px;">
+        <button type="button" onclick="document.getElementById('orderSearchInput').value='';document.getElementById('orderStartDate').value='';document.getElementById('orderEndDate').value='';renderOrders();" style="padding:7px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:12px;font-weight:700;cursor:pointer;">Clear</button>
+      </div>
+    `;
+    ordersBar.parentNode.insertBefore(searchWrap, ordersBar);
+  }
+
+  // 3. Create the "tab-pos" Incoming POs section right after "tab-orders"
+  const ordersTab = document.getElementById("tab-orders");
+  if (ordersTab && !document.getElementById("tab-pos")) {
+    const posSec = document.createElement("section");
+    posSec.id = "tab-pos";
+    posSec.className = "hidden";
+    posSec.innerHTML = `
+      <div class="p-card" style="cursor:default;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <strong style="font-size:15px;color:#0f172a;">📷 Snap Notepad Purchase Order</strong>
+            <div style="font-size:12px;color:#64748b;">Auto-reads handwritten notes (1 case = 10 vials) &amp; saves as Incoming</div>
+          </div>
+          <label style="background:#0d9488;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;display:inline-block;">
+            + Scan Notepad Photo
+            <input type="file" accept="image/*" capture="environment" onchange="handleNotepadPOUpload(this)" style="display:none;">
+          </label>
+        </div>
+        <div id="po-scan-status" style="margin-top:8px;font-size:12.5px;font-weight:700;"></div>
+        <div id="po-draft-box" style="margin-top:10px;"></div>
+      </div>
+      <div id="pos-filter-bar" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px;"></div>
+      <div id="pos-list"></div>
+    `;
+    ordersTab.parentNode.insertBefore(posSec, ordersTab.nextSibling);
+  }
+
+  // 4. Upgrade switchTab() automatically so "pos" opens & hides properly
+  if (typeof window.switchTab === "function") {
+    const _origSwitchTab = window.switchTab;
+    window.switchTab = function(tab) {
+      _origSwitchTab(tab);
+      const posSec = document.getElementById("tab-pos");
+      const posNav = document.getElementById("nav-pos");
+      if (posSec) posSec.classList.toggle("hidden", tab !== "pos");
+      if (posNav) posNav.classList.toggle("active", tab === "pos");
+      if (tab === "pos") loadIncomingPOs();
+    };
+  }
+
+  // 5. Upgrade renderOrders() with live keyword + date range filtering
+  if (typeof window.renderOrders === "function") {
+    const _origRenderOrders = window.renderOrders;
+    window.renderOrders = function() {
+      const q = (document.getElementById("orderSearchInput")?.value || "").toLowerCase().trim();
+      const sVal = document.getElementById("orderStartDate")?.value;
+      const eVal = document.getElementById("orderEndDate")?.value;
+      const sDate = sVal ? new Date(sVal + "T00:00:00") : null;
+      const eDate = eVal ? new Date(eVal + "T23:59:59") : null;
+
+      const fullOrders = ordersData;
+      if (q || sDate || eDate) {
+        ordersData = fullOrders.filter(o => {
+          const blob = `${o.orderNumber || ""} ${o.name || ""} ${o.email || ""} ${o.status || ""} ${o.items || ""} ${o.tracking || ""}`.toLowerCase();
+          if (q && !blob.includes(q)) return false;
+          if (sDate || eDate) {
+            const rawDate = o.date || o.orderDate || o.timestamp || "";
+            const d = new Date(rawDate);
+            if (isNaN(d)) return false;
+            if (sDate && d < sDate) return false;
+            if (eDate && d > eDate) return false;
+          }
+          return true;
+        });
+      }
+      _origRenderOrders();
+      ordersData = fullOrders;
+    };
+  }
+})();
+
+let posData = [];
+let activePOFilter = "INCOMING";
+let draftPO = null;
+
+async function loadIncomingPOs() {
+  const pass = getAdminPass();
+  if (!pass) return;
+  const listEl = document.getElementById("pos-list");
+  if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#64748b;font-weight:700;">Loading POs...</div>';
+  try {
+    const res = await fetch(SHEET_SYNC_URL + "?action=pos&pass=" + encodeURIComponent(pass) + "&t=" + Date.now());
+    const data = await res.json();
+    if (data && data.ok && Array.isArray(data.pos)) {
+      posData = data.pos;
+      renderIncomingPOs();
+    }
+  } catch (err) {
+    if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#dc2626;">Error loading POs: ' + err.message + '</div>';
+  }
+}
+
+function handleNotepadPOUpload(fileInput) {
+  const file = fileInput.files && fileInput.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById("po-scan-status");
+  statusEl.style.color = "#0d9488";
+  statusEl.textContent = "Reading handwritten order & converting cases to vials...";
+
+  const reader = new FileReader();
+  reader.onload = async function() {
+    try {
+      const base64 = reader.result.split(",")[1];
+      const res = await fetch(SHEET_SYNC_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          pass: getAdminPass(),
+          action: "parseNotepadPO",
+          base64Image: base64,
+          mimeType: file.type || "image/jpeg"
+        })
+      });
+      const data = await res.json();
+      if (!data.ok || !data.po) throw new Error(data.error || "Could not read photo");
+
+      const today = new Date().toISOString().slice(0, 10);
+      draftPO = {
+        poNumber: "PO-" + today.replace(/-/g, "") + "-" + Math.floor(10 + Math.random() * 90),
+        orderDate: data.po.orderDate || today,
+        supplier: data.po.supplier || "Unknown",
+        notes: "",
+        items: Array.isArray(data.po.items) ? data.po.items : []
+      };
+      statusEl.style.color = "#16a34a";
+      statusEl.textContent = "✓ Scanned! Review & edit below before saving:";
+      renderPODraftEditor();
+    } catch (err) {
+      statusEl.style.color = "#dc2626";
+      statusEl.textContent = "Error: " + err.message;
+    } finally {
+      fileInput.value = "";
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+function renderPODraftEditor() {
+  const box = document.getElementById("po-draft-box");
+  if (!draftPO) { box.innerHTML = ""; return; }
+
+  const rowsHtml = draftPO.items.map((it, idx) => `
+    <div style="display:grid;grid-template-columns:1fr 1.3fr 65px 75px 28px;gap:5px;margin-bottom:6px;align-items:center;">
+      <input type="text" value="${it.sku || ""}" onchange="draftPO.items[${idx}].sku=this.value" placeholder="SKU" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">
+      <input type="text" value="${it.name || ""}" onchange="draftPO.items[${idx}].name=this.value" placeholder="Item" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">
+      <input type="number" value="${it.qty || 0}" onchange="draftPO.items[${idx}].qty=Number(this.value)" placeholder="Vials" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">
+      <input type="number" step="0.01" value="${it.unitCost || 0}" onchange="draftPO.items[${idx}].unitCost=Number(this.value)" placeholder="$/vial" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">
+      <button type="button" onclick="draftPO.items.splice(${idx},1);renderPODraftEditor();" style="background:#fee2e2;color:#b91c1c;border:none;border-radius:6px;padding:6px;font-weight:800;cursor:pointer;">×</button>
+    </div>
+  `).join("");
+
+  box.innerHTML = `
+    <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">
+        <input type="text" value="${draftPO.poNumber}" onchange="draftPO.poNumber=this.value" placeholder="PO #" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-weight:700;">
+        <input type="date" value="${draftPO.orderDate}" onchange="draftPO.orderDate=this.value" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">
+        <input type="text" value="${draftPO.supplier}" onchange="draftPO.supplier=this.value" placeholder="Supplier" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">
+      </div>
+      <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:4px;">SKU • Compound • Total Vials (10/case) • Cost/Vial</div>
+      ${rowsHtml}
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+        <button type="button" onclick="draftPO.items.push({sku:'',name:'',qty:10,unitCost:0});renderPODraftEditor();" style="background:#e2e8f0;color:#0f172a;border:none;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;">+ Add Line</button>
+        <button type="button" onclick="saveDraftPOToSheet(this)" style="background:#0d9488;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:12.5px;font-weight:800;cursor:pointer;">💾 Save as Incoming PO</button>
+        <button type="button" onclick="draftPO=null;renderPODraftEditor();document.getElementById('po-scan-status').textContent='';" style="background:transparent;color:#64748b;border:none;font-size:12px;cursor:pointer;">Discard</button>
+      </div>
+    </div>
+  `;
+}
+
+async function saveDraftPOToSheet(btn) {
+  if (!draftPO || !draftPO.items.length) return alert("Add at least one item.");
+  btn.disabled = true;
+  btn.textContent = "Saving...";
+  try {
+    const res = await fetch(SHEET_SYNC_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ pass: getAdminPass(), action: "saveIncomingPO", ...draftPO })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "Save failed");
+    draftPO = null;
+    renderPODraftEditor();
+    document.getElementById("po-scan-status").textContent = "✓ Saved " + data.poNumber + " to Incoming Stock!";
+    await loadIncomingPOs();
+  } catch (err) {
+    alert("Error saving PO: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderIncomingPOs() {
+  const bar = document.getElementById("pos-filter-bar");
+  if (bar) {
+    bar.replaceChildren();
+    ["ALL", "INCOMING", "PASSED", "FAILED", "CANCELLED"].forEach(st => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cat-pill" + (activePOFilter === st ? " active" : "");
+      btn.textContent = st === "ALL" ? "All POs" : st;
+      btn.onclick = () => { activePOFilter = st; renderIncomingPOs(); };
+      bar.appendChild(btn);
+    });
+  }
+
+  const listEl = document.getElementById("pos-list");
+  if (!listEl) return;
+  listEl.replaceChildren();
+
+  const shown = posData.filter(p => activePOFilter === "ALL" || p.status === activePOFilter);
+  if (!shown.length) {
+    listEl.innerHTML = '<div style="text-align:center;padding:24px;color:#64748b;">No POs in this filter.</div>';
+    return;
+  }
+
+  shown.forEach(p => {
+    const card = document.createElement("div");
+    card.className = "p-card";
+    card.style.cursor = "default";
+    const badgeColor = p.status === "PASSED" ? "#16a34a" : (p.status === "FAILED" ? "#dc2626" : (p.status === "CANCELLED" ? "#64748b" : "#d97706"));
+
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <strong style="font-size:14.5px;color:#0f172a;">${p.poNumber} • ${p.sku || p.itemName}</strong>
+        <span style="background:${badgeColor};color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;">${p.status}</span>
+      </div>
+      <div style="font-size:12.5px;color:#334155;margin-bottom:4px;"><strong>${p.itemName}</strong> — <strong>${p.qty} vials</strong> (${(p.qty / 10).toFixed(1).replace(/\.0$/, "")} cases) @ $${Number(p.unitCost).toFixed(2)}/vial</div>
+      <div style="font-size:12px;color:#64748b;margin-bottom:8px;">Supplier: ${p.supplier} • Ordered: ${p.orderDate} • Total: <strong>$${Number(p.lineTotal).toFixed(2)}</strong></div>
+      ${p.status === "INCOMING" ? `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" onclick="setPORowStatus(${p.row}, 'PASSED', this)" style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;">✓ Passed (Add +${p.qty} Stock)</button>
+          <button type="button" onclick="setPORowStatus(${p.row}, 'FAILED', this)" style="background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;">✕ Failed</button>
+          <button type="button" onclick="setPORowStatus(${p.row}, 'CANCELLED', this)" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:12.5px;font-weight:700;cursor:pointer;">Cancel</button>
+        </div>
+      ` : `<div style="font-size:11.5px;color:#64748b;">Updated: ${p.statusDate || "—"}</div>`}
+    `;
+    listEl.appendChild(card);
+  });
+}
+
+async function setPORowStatus(row, status, btn) {
+  if (status === "PASSED" && !confirm("Mark PASSED and add these vials to live Inventory stock?")) return;
+  if (status === "FAILED" && !confirm("Mark this batch FAILED? (No vials will be added to stock.)")) return;
+
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch(SHEET_SYNC_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ pass: getAdminPass(), action: "updatePOStatus", row: row, status: status })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "Update failed");
+    await loadIncomingPOs();
+    if (status === "PASSED") {
+      await syncFromSheet(getAdminPass(), false);
+    }
+  } catch (err) {
+    alert("Error: " + err.message);
+  }
+}
+</script>
 </body>
 </html>
+
