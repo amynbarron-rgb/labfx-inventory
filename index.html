@@ -1531,16 +1531,32 @@ async function pickupOrderRow(row, btnEl) {
   </script>
   <script>
 (function initIncomingPOsAndOrderSearch() {
-  // 1. Add "Incoming POs" button right next to your existing "CSV" tab button
+  // 1. Add "Incoming POs" as a clean 5th tab button matching your existing nav button structure
   const csvBtn = document.getElementById("nav-csv");
   if (csvBtn && !document.getElementById("nav-pos")) {
+    const navParent = csvBtn.parentNode;
+    // Allow 5 buttons to fit cleanly side-by-side on mobile
+    if (getComputedStyle(navParent).display === "grid") {
+      navParent.style.gridTemplateColumns = "repeat(5, 1fr)";
+    }
+
     const posBtn = csvBtn.cloneNode(true);
     posBtn.id = "nav-pos";
-    posBtn.textContent = "Incoming POs";
     posBtn.classList.remove("active");
     posBtn.setAttribute("onclick", "switchTab('pos')");
-    csvBtn.parentNode.insertBefore(posBtn, csvBtn.nextSibling);
+
+    // Preserve inner icon/span structure if present instead of wiping it
+    const spans = posBtn.querySelectorAll("span, div, small");
+    if (spans.length >= 2) {
+      spans[0].textContent = "📦";
+      spans[spans.length - 1].textContent = "POs";
+    } else {
+      posBtn.innerHTML = posBtn.innerHTML.replace(/CSV/i, "POs");
+    }
+
+    navParent.appendChild(posBtn);
   }
+
 
   // 2. Inject the Search + Date Range bar right above your Orders filter bar
   const ordersBar = document.getElementById("orders-filter-bar");
