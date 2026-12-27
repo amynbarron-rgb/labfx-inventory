@@ -1838,6 +1838,15 @@ async function setPORowStatus(row, status, btn) {
   }
 }
 </script>
+  <script>
+// Always sync latest Google Sheet prices & stock whenever Inventory App opens or regains focus
+window.addEventListener("focus", () => {
+  if (typeof syncFromSheet === "function" && typeof getAdminPass === "function" && getAdminPass()) {
+    syncFromSheet(getAdminPass(), false);
+  }
+});
+</script>
+
 </body>
 </html>
 
