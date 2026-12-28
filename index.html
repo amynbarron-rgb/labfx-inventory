@@ -1667,50 +1667,81 @@ async function loadIncomingPOs() {
   }
 }
 
-function handleNotepadPOUpload(fileInput) {
+function compressImageForScan(file, maxDim = 1200, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read photo file"));
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Could not process photo format"));
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        resolve({
+          base64: dataUrl.split(",")[1],
+          mimeType: "image/jpeg"
+        });
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleNotepadPOUpload(fileInput) {
   const file = fileInput.files && fileInput.files[0];
   if (!file) return;
   const statusEl = document.getElementById("po-scan-status");
   statusEl.style.color = "#0d9488";
-  statusEl.textContent = "Reading handwritten order & converting cases to vials...";
+  statusEl.textContent = "Optimizing photo & reading handwritten order...";
 
-  const reader = new FileReader();
-  reader.onload = async function() {
-    try {
-      const base64 = reader.result.split(",")[1];
-      const res = await fetch(SHEET_SYNC_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          pass: getAdminPass(),
-          action: "parseNotepadPO",
-          base64Image: base64,
-          mimeType: file.type || "image/jpeg"
-        })
-      });
-      const data = await res.json();
-      if (!data.ok || !data.po) throw new Error(data.error || "Could not read photo");
+  try {
+    const { base64, mimeType } = await compressImageForScan(file);
+    const res = await fetch(SHEET_SYNC_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        pass: getAdminPass(),
+        action: "parseNotepadPO",
+        base64Image: base64,
+        mimeType: mimeType
+      })
+    });
+    const data = await res.json();
+    if (!data.ok || !data.po) throw new Error(data.error || "Could not read photo");
 
-      const today = new Date().toISOString().slice(0, 10);
-      draftPO = {
-        poNumber: "PO-" + today.replace(/-/g, "") + "-" + Math.floor(10 + Math.random() * 90),
-        orderDate: data.po.orderDate || today,
-        supplier: data.po.supplier || "Unknown",
-        notes: "",
-        items: Array.isArray(data.po.items) ? data.po.items : []
-      };
-      statusEl.style.color = "#16a34a";
-      statusEl.textContent = "✓ Scanned! Review & edit below before saving:";
-      renderPODraftEditor();
-    } catch (err) {
-      statusEl.style.color = "#dc2626";
-      statusEl.textContent = "Error: " + err.message;
-    } finally {
-      fileInput.value = "";
-    }
-  };
-  reader.readAsDataURL(file);
+    const today = new Date().toISOString().slice(0, 10);
+    draftPO = {
+      poNumber: "PO-" + today.replace(/-/g, "") + "-" + Math.floor(10 + Math.random() * 90),
+      orderDate: data.po.orderDate || today,
+      supplier: data.po.supplier || "Unknown",
+      notes: "",
+      items: Array.isArray(data.po.items) ? data.po.items : []
+    };
+    statusEl.style.color = "#16a34a";
+    statusEl.textContent = "✓ Scanned! Review & edit below before saving:";
+    renderPODraftEditor();
+  } catch (err) {
+    statusEl.style.color = "#dc2626";
+    statusEl.textContent = "Error: " + err.message;
+  } finally {
+    fileInput.value = "";
+  }
 }
+
 
 function renderPODraftEditor() {
   const box = document.getElementById("po-draft-box");
