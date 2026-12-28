@@ -1701,6 +1701,25 @@ function compressImageForScan(file, maxDim = 900, quality = 0.7) {
   });
 }
 
+function postToAppsScript(url, payloadObj) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url, true);
+    xhr.setRequestHeader("Content-Type", "text/plain;charset=utf-8");
+    xhr.timeout = 45000;
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(xhr.responseText);
+      } else {
+        reject(new Error("HTTP " + xhr.status + ": " + (xhr.responseText || "").slice(0, 100)));
+      }
+    };
+    xhr.onerror = () => reject(new Error("XHR Network/CORS error reaching Apps Script"));
+    xhr.ontimeout = () => reject(new Error("Request timed out after 45s"));
+    xhr.send(JSON.stringify(payloadObj));
+  });
+}
+
 async function handleNotepadPOUpload(fileInput) {
   const file = fileInput.files && fileInput.files[0];
   if (!file) return;
@@ -1710,21 +1729,22 @@ async function handleNotepadPOUpload(fileInput) {
 
   try {
     const { base64, mimeType } = await compressImageForScan(file);
-    statusEl.textContent = "Step 2/2: Sending to AI (" + Math.round(base64.length / 1024) + " KB)...";
+    statusEl.textContent = "Step 2/2: Uploading via XHR (" + Math.round(base64.length / 1024) + " KB)...";
 
-    const res = await fetch(SHEET_SYNC_URL, {
-      method: "POST",
-      redirect: "follow",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        pass: getAdminPass(),
-        action: "parseNotepadPO",
-        base64Image: base64,
-        mimeType: mimeType
-      })
+    const rawText = await postToAppsScript(SHEET_SYNC_URL, {
+      pass: getAdminPass(),
+      action: "parseNotepadPO",
+      base64Image: base64,
+      mimeType: mimeType
     });
 
-    const data = await res.json();
+    let data;
+    try {
+      data = JSON.parse(rawText);
+    } catch (parseErr) {
+      throw new Error("Server returned non-JSON: " + rawText.slice(0, 120));
+    }
+
     if (!data.ok || !data.po) throw new Error(data.error || "Could not read photo");
 
     const today = new Date().toISOString().slice(0, 10);
@@ -1745,7 +1765,6 @@ async function handleNotepadPOUpload(fileInput) {
     fileInput.value = "";
   }
 }
-
 
 function renderPODraftEditor() {
   const box = document.getElementById("po-draft-box");
@@ -1784,12 +1803,8 @@ async function saveDraftPOToSheet(btn) {
   btn.disabled = true;
   btn.textContent = "Saving...";
   try {
-    const res = await fetch(SHEET_SYNC_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ pass: getAdminPass(), action: "saveIncomingPO", ...draftPO })
-    });
-    const data = await res.json();
+    const rawText = await postToAppsScript(SHEET_SYNC_URL, { pass: getAdminPass(), action: "saveIncomingPO", ...draftPO });
+    const data = JSON.parse(rawText);
     if (!data.ok) throw new Error(data.error || "Save failed");
     draftPO = null;
     renderPODraftEditor();
@@ -1801,6 +1816,7 @@ async function saveDraftPOToSheet(btn) {
     btn.disabled = false;
   }
 }
+
 
 function renderIncomingPOs() {
   const bar = document.getElementById("pos-filter-bar");
