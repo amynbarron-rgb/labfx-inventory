@@ -1667,7 +1667,7 @@ async function loadIncomingPOs() {
   }
 }
 
-function compressImageForScan(file, maxDim = 1200, quality = 0.8) {
+function compressImageForScan(file, maxDim = 900, quality = 0.7) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Could not read photo file"));
@@ -1706,12 +1706,15 @@ async function handleNotepadPOUpload(fileInput) {
   if (!file) return;
   const statusEl = document.getElementById("po-scan-status");
   statusEl.style.color = "#0d9488";
-  statusEl.textContent = "Optimizing photo & reading handwritten order...";
+  statusEl.textContent = "Step 1/2: Compressing photo...";
 
   try {
     const { base64, mimeType } = await compressImageForScan(file);
+    statusEl.textContent = "Step 2/2: Sending to AI (" + Math.round(base64.length / 1024) + " KB)...";
+
     const res = await fetch(SHEET_SYNC_URL, {
       method: "POST",
+      redirect: "follow",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({
         pass: getAdminPass(),
@@ -1720,6 +1723,7 @@ async function handleNotepadPOUpload(fileInput) {
         mimeType: mimeType
       })
     });
+
     const data = await res.json();
     if (!data.ok || !data.po) throw new Error(data.error || "Could not read photo");
 
