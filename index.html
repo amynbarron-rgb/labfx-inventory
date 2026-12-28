@@ -1747,7 +1747,7 @@ async function handleNotepadPOUpload(fileInput) {
       const cleanKey = getGeminiScanKey();
     if (!cleanKey) throw new Error("API key required to scan");
     const host = ["generativelanguage", "googleapis", "com"].join(".");
-    const aiUrl = "https://" + host + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(cleanKey);
+    const aiUrl = "https://" + host + "/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(cleanKey);
 
     const prompt = `Read this handwritten supplier peptide purchase order note.
 Rules:
