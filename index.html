@@ -1666,6 +1666,15 @@ async function loadIncomingPOs() {
     if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#dc2626;">Error loading POs: ' + err.message + '</div>';
   }
 }
+function getGeminiScanKey() {
+  let key = localStorage.getItem("lfx_gemini_scan_key") || "";
+  if (!key) {
+    key = (prompt("Enter your Google AI Studio API Key (saved only on this device):") || "").trim();
+    if (key) localStorage.setItem("lfx_gemini_scan_key", key);
+  }
+  return key;
+}
+
 
 function compressImageForScan(file, maxDim = 900, quality = 0.7) {
   return new Promise((resolve, reject) => {
@@ -1729,31 +1738,60 @@ async function handleNotepadPOUpload(fileInput) {
 
   try {
     const { base64, mimeType } = await compressImageForScan(file);
-    statusEl.textContent = "Step 2/2: Uploading via XHR (" + Math.round(base64.length / 1024) + " KB)...";
+    statusEl.textContent = "Step 2/2: Reading handwritten order with AI...";
 
-    const rawText = await postToAppsScript(SHEET_SYNC_URL, {
-      pass: getAdminPass(),
-      action: "parseNotepadPO",
-      base64Image: base64,
-      mimeType: mimeType
+    const skuGuide = Array.isArray(items)
+      ? items.map(p => `${p.name}${p.strength ? " (" + p.strength + ")" : ""}${p.sku ? " -> " + p.sku : ""}`).join("\n")
+      : "";
+
+    const cleanKey = getGeminiScanKey();
+    if (!cleanKey) throw new Error("API key required to scan");
+    const isExpressKey = cleanKey.startsWith("AQ.");
+    const host = isExpressKey
+      ? ["aiplatform", "googleapis", "com"].join(".")
+      : ["generativelanguage", "googleapis", "com"].join(".");
+    const aiUrl = isExpressKey
+      ? "https://" + host + "/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(cleanKey)
+      : "https://" + host + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(cleanKey);
+
+    const prompt = `Read this handwritten supplier peptide purchase order note.
+Rules:
+1. 1 case = 10 vials (e.g., "1 case" -> qty: 10, "2 cases" -> qty: 20, "3 cases" -> qty: 30). Always output total individual vials in "qty".
+2. If a price is written per case, divide by 10 for "unitCost" (cost per single vial). If written per vial, keep as-is.
+3. Match each item to its exact LABFX SKU from this live catalog list:
+${skuGuide}
+
+Return ONLY valid JSON with no markdown backticks in this exact format: { "supplier": "string or Unknown", "orderDate": "YYYY-MM-DD", "items": [ { "sku": "string", "name": "string", "qty": 0, "unitCost": 0 } ] }`;
+
+    const res = await fetch(aiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{
+          role: "user",
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: mimeType, data: base64 } }
+          ]
+        }]
+      })
     });
 
-    let data;
-    try {
-      data = JSON.parse(rawText);
-    } catch (parseErr) {
-      throw new Error("Server returned non-JSON: " + rawText.slice(0, 120));
+    const json = await res.json();
+    if (!json.candidates || !json.candidates[0]) {
+      throw new Error((json.error && json.error.message) || "Could not read photo");
     }
 
-    if (!data.ok || !data.po) throw new Error(data.error || "Could not read photo");
+    const rawText = json.candidates[0].content.parts[0].text.replace(/```json|```/g, "").trim();
+    const po = JSON.parse(rawText);
 
     const today = new Date().toISOString().slice(0, 10);
     draftPO = {
       poNumber: "PO-" + today.replace(/-/g, "") + "-" + Math.floor(10 + Math.random() * 90),
-      orderDate: data.po.orderDate || today,
-      supplier: data.po.supplier || "Unknown",
+      orderDate: po.orderDate || today,
+      supplier: po.supplier || "Unknown",
       notes: "",
-      items: Array.isArray(data.po.items) ? data.po.items : []
+      items: Array.isArray(po.items) ? po.items : []
     };
     statusEl.style.color = "#16a34a";
     statusEl.textContent = "✓ Scanned! Review & edit below before saving:";
@@ -1765,6 +1803,7 @@ async function handleNotepadPOUpload(fileInput) {
     fileInput.value = "";
   }
 }
+
 
 function renderPODraftEditor() {
   const box = document.getElementById("po-draft-box");
