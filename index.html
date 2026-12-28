@@ -1744,19 +1744,21 @@ async function handleNotepadPOUpload(fileInput) {
       ? items.map(p => `${p.name}${p.strength ? " (" + p.strength + ")" : ""}${p.sku ? " -> " + p.sku : ""}`).join("\n")
       : "";
 
-      const cleanKey = getGeminiScanKey();
+        const cleanKey = getGeminiScanKey();
     if (!cleanKey) throw new Error("API key required to scan");
     const host = ["generativelanguage", "googleapis", "com"].join(".");
     const aiUrl = "https://" + host + "/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(cleanKey);
 
-    const prompt = `Read this handwritten supplier peptide purchase order note.
+    const today = new Date().toLocaleDateString("en-CA");
+    const prompt = `Read this handwritten supplier peptide purchase order note. Today's date is ${today}.
 Rules:
 1. 1 case = 10 vials (e.g., "1 case" -> qty: 10, "2 cases" -> qty: 20, "3 cases" -> qty: 30). Always output total individual vials in "qty".
 2. If a price is written per case, divide by 10 for "unitCost" (cost per single vial). If written per vial, keep as-is.
-3. Match each item to its exact LABFX SKU from this live catalog list:
+3. Date rule: ONLY extract "orderDate" if a date is clearly written on the note. If no date is written on the paper, return "" for "orderDate" (do NOT guess 2024 or any made-up date).
+4. Match each item to its exact LABFX SKU from this live catalog list (for example, "BB20" matches the SKU ending in "-BB20"):
 ${skuGuide}
 
-Return ONLY valid JSON with no markdown backticks in this exact format: { "supplier": "string or Unknown", "orderDate": "YYYY-MM-DD", "items": [ { "sku": "string", "name": "string", "qty": 0, "unitCost": 0 } ] }`;
+Return ONLY valid JSON with no markdown backticks in this exact format: { "supplier": "string or Unknown", "orderDate": "", "items": [ { "sku": "string", "name": "string", "qty": 0, "unitCost": 0 } ] }`;
 
     const res = await fetch(aiUrl, {
       method: "POST",
@@ -1780,10 +1782,10 @@ Return ONLY valid JSON with no markdown backticks in this exact format: { "suppl
     const rawText = json.candidates[0].content.parts[0].text.replace(/```json|```/g, "").trim();
     const po = JSON.parse(rawText);
 
-    const today = new Date().toISOString().slice(0, 10);
+    const validDate = (po.orderDate && /^202[5-9]-\d{2}-\d{2}$/.test(po.orderDate.trim())) ? po.orderDate.trim() : today;
     draftPO = {
       poNumber: "PO-" + today.replace(/-/g, "") + "-" + Math.floor(10 + Math.random() * 90),
-      orderDate: po.orderDate || today,
+      orderDate: validDate,
       supplier: po.supplier || "Unknown",
       notes: "",
       items: Array.isArray(po.items) ? po.items : []
