@@ -1744,15 +1744,10 @@ async function handleNotepadPOUpload(fileInput) {
       ? items.map(p => `${p.name}${p.strength ? " (" + p.strength + ")" : ""}${p.sku ? " -> " + p.sku : ""}`).join("\n")
       : "";
 
-    const cleanKey = getGeminiScanKey();
+      const cleanKey = getGeminiScanKey();
     if (!cleanKey) throw new Error("API key required to scan");
-    const isExpressKey = cleanKey.startsWith("AQ.");
-    const host = isExpressKey
-      ? ["aiplatform", "googleapis", "com"].join(".")
-      : ["generativelanguage", "googleapis", "com"].join(".");
-    const aiUrl = isExpressKey
-      ? "https://" + host + "/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(cleanKey)
-      : "https://" + host + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(cleanKey);
+    const host = ["generativelanguage", "googleapis", "com"].join(".");
+    const aiUrl = "https://" + host + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(cleanKey);
 
     const prompt = `Read this handwritten supplier peptide purchase order note.
 Rules:
