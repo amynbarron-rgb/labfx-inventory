@@ -1936,12 +1936,12 @@ async function handleNotepadPOUpload(fileInput) {
     const prompt = `Read this handwritten supplier peptide purchase order note. Today's date is ${today}.
 Rules:
 1. 1 case = 10 vials (e.g., "1 case" -> qty: 10, "2 cases" -> qty: 20, "3 cases" -> qty: 30). Always output total individual vials in "qty".
-2. If a price is written per case, divide by 10 for "unitCost" (cost per single vial). If written per vial, keep as-is.
+2. Always return "unitCost": "" (empty string) — NEVER calculate, divide, or overwrite unitCost from case prices or invoice totals, because shipping is calculated separately.
 3. Date rule: ONLY extract "orderDate" if a date is clearly written on the note. If no date is written on the paper, return "" for "orderDate" (do NOT guess 2024 or any made-up date).
 4. Match each item to its exact LABFX SKU from this live catalog list (for example, "BB20" matches the SKU ending in "-BB20"):
 ${skuGuide}
 
-Return ONLY valid JSON with no markdown backticks in this exact format: { "supplier": "string or Unknown", "orderDate": "", "items": [ { "sku": "string", "name": "string", "qty": 0, "unitCost": 0 } ] }`;
+Return ONLY valid JSON with no markdown backticks in this exact format: { "supplier": "string or Unknown", "orderDate": "", "items": [ { "sku": "string", "name": "string", "qty": 0, "unitCost": "" } ] }`;
 
     const res = await fetch(aiUrl, {
       method: "POST",
