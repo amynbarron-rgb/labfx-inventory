@@ -824,99 +824,282 @@ btn.onclick = () => { activeCat = c; renderCategories(); renderList(); };
 bar.appendChild(btn);
 });
 }
+let invTeeColor = "BLACK";
+let invTeeSize = "L";
+
 function renderList() {
-updateOverview();
-const q = document.getElementById("search-input").value.trim().toLowerCase();
-const listEl = document.getElementById("product-list");
-listEl.replaceChildren();
-const sorted = [...items].sort((a, b) => a.name.localeCompare(b.name));
-let shown = 0;
-let lowCount = 0;
-sorted.forEach(p => {
-if (activeCat !== "All categories" && p.cat !== activeCat) return;
-if (q && !p.name.toLowerCase().includes(q) && !(p.strength || "").toLowerCase().includes(q) && !(p.cat || "").toLowerCase().includes(q)) return;
-shown++;
-const stock = Number(p.stock) || 0;
-const min = Number(p.min) || 0;
-const isZero = stock === 0;
-const isLow = stock <= min;
-if (isLow) lowCount++;
+  updateOverview();
+  const q = document.getElementById("search-input").value.trim().toLowerCase();
+  const listEl = document.getElementById("product-list");
+  listEl.replaceChildren();
+
+  const teeVariants = [];
+  const regularItems = [];
+  items.forEach(item => {
+    const m = String(item.name || "").trim().match(/^LFX CLASSIC TEE\s*\((BLACK|WHITE)\s*-\s*(S|M|L|XL|2XL)\)$/i);
+    if (m) {
+      teeVariants.push({
+        item,
+        color: m[1].toUpperCase(),
+        size: m[2].toUpperCase()
+      });
+    } else {
+      regularItems.push(item);
+    }
+  });
+
+  const displayEntries = regularItems.map(p => ({ isTeeGroup: false, item: p }));
+  if (teeVariants.length > 0) {
+    const sample = teeVariants[0].item;
+    displayEntries.push({
+      isTeeGroup: true,
+      name: "LFX CLASSIC TEE",
+      cat: sample.cat || "Merchandise",
+      variants: teeVariants
+    });
+  }
+
+  displayEntries.sort((a, b) => {
+    const nameA = a.isTeeGroup ? a.name : a.item.name;
+    const nameB = b.isTeeGroup ? b.name : b.item.name;
+    return nameA.localeCompare(nameB);
+  });
+
+  let shown = 0;
+  let lowCount = 0;
+
+  displayEntries.forEach(entry => {
+    if (entry.isTeeGroup) {
+      if (activeCat !== "All categories" && entry.cat !== activeCat) return;
+      if (q && !"lfx classic tee".includes(q) && !entry.cat.toLowerCase().includes(q) && !entry.variants.some(v => v.item.name.toLowerCase().includes(q))) return;
+      shown++;
+
+      const colors = ["BLACK", "WHITE"];
+      const sizes = ["S", "M", "L", "XL", "2XL"];
+      if (!colors.includes(invTeeColor)) invTeeColor = "BLACK";
+      if (!sizes.includes(invTeeSize)) invTeeSize = "L";
+
+      const activeVarObj = entry.variants.find(v => v.color === invTeeColor && v.size === invTeeSize)
+        || entry.variants.find(v => v.color === invTeeColor)
+        || entry.variants[0];
+      const p = activeVarObj.item;
+
+      const totalTeeStock = entry.variants.reduce((sum, v) => sum + (Number(v.item.stock) || 0), 0);
+      const stock = Number(p.stock) || 0;
+      const min = Number(p.min) || 0;
+      const isZero = stock === 0;
+      const isLow = stock <= min;
+      if (entry.variants.some(v => (Number(v.item.stock) || 0) <= (Number(v.item.min) || 0))) lowCount++;
+
+      const card = document.createElement("div");
+      card.className = "p-card" + (isZero ? " zero-card" : (isLow ? " low-card" : ""));
+      card.setAttribute("role", "button");
+      card.tabIndex = 0;
+      card.addEventListener("click", () => openDetail(p.id));
+
+      const top = document.createElement("div");
+      top.className = "p-top";
+      const thumb = document.createElement("div");
+      thumb.className = "p-thumb";
+      const colorSample = entry.variants.find(v => v.color === invTeeColor && v.item.img);
+      const imgUrl = (colorSample && colorSample.item.img) || p.img;
+      if (imgUrl) {
+        const img = document.createElement("img");
+        img.src = imgUrl;
+        img.alt = p.name;
+        img.loading = "lazy";
+        thumb.appendChild(img);
+      } else {
+        thumb.textContent = "👕";
+      }
+
+      const info = document.createElement("div");
+      info.className = "p-info";
+      const titleRow = document.createElement("div");
+      titleRow.className = "p-title-row";
+      const nameEl = document.createElement("div");
+      nameEl.className = "p-name";
+      nameEl.textContent = "LFX CLASSIC TEE";
+
+      const reorderBtn = document.createElement("button");
+      reorderBtn.type = "button";
+      reorderBtn.className = "reorder-pill" + (p.reorder || isLow ? " flagged" : "");
+      reorderBtn.textContent = "• Reorder";
+      reorderBtn.onclick = (e) => {
+        e.stopPropagation();
+        p.reorder = !p.reorder;
+        saveItems();
+        renderList();
+      };
+      titleRow.appendChild(nameEl);
+      titleRow.appendChild(reorderBtn);
+      info.appendChild(titleRow);
+
+      const catEl = document.createElement("div");
+      catEl.className = "p-cat";
+      catEl.textContent = entry.cat + " • Total all sizes: " + totalTeeStock;
+      info.appendChild(catEl);
+
+      const colorRow = document.createElement("div");
+      colorRow.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;";
+      colors.forEach(col => {
+        const colTotal = entry.variants
+          .filter(v => v.color === col)
+          .reduce((sum, v) => sum + (Number(v.item.stock) || 0), 0);
+        const isSel = invTeeColor === col;
+        const cBtn = document.createElement("button");
+        cBtn.type = "button";
+        cBtn.style.cssText = isSel
+          ? "background:#092b32;color:#ffffff;border:1.5px solid #092b32;border-radius:8px;padding:5px 6px;font-size:11px;font-weight:800;cursor:pointer;"
+          : "background:#f4f8fa;color:#0b1c22;border:1px solid #cfdbe0;border-radius:8px;padding:5px 6px;font-size:11px;font-weight:800;cursor:pointer;";
+        cBtn.textContent = (col === "BLACK" ? "Black" : "White") + " (" + colTotal + ")";
+        cBtn.onclick = (e) => {
+          e.stopPropagation();
+          invTeeColor = col;
+          renderList();
+        };
+        colorRow.appendChild(cBtn);
+      });
+      info.appendChild(colorRow);
+
+      const sizeRow = document.createElement("div");
+      sizeRow.style.cssText = "display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px;";
+      sizes.forEach(sz => {
+        const vObj = entry.variants.find(v => v.color === invTeeColor && v.size === sz);
+        const szStock = vObj ? (Number(vObj.item.stock) || 0) : 0;
+        const isSel = invTeeSize === sz;
+        const sBtn = document.createElement("button");
+        sBtn.type = "button";
+        sBtn.style.cssText = isSel
+          ? "background:#0097a7;color:#ffffff;border:1.5px solid #00838f;border-radius:7px;padding:4px 2px;font-size:10.5px;font-weight:900;cursor:pointer;line-height:1.2;"
+          : (szStock <= 0
+              ? "background:#f8fafc;color:#94a3b8;border:1px solid #e2e8f0;border-radius:7px;padding:4px 2px;font-size:10.5px;font-weight:700;cursor:pointer;line-height:1.2;"
+              : "background:#f4f8fa;color:#0b1c22;border:1px solid #cfdbe0;border-radius:7px;padding:4px 2px;font-size:10.5px;font-weight:800;cursor:pointer;line-height:1.2;");
+        sBtn.innerHTML = sz + "<br><span style='font-size:9.5px;opacity:0.9;'>" + szStock + "</span>";
+        sBtn.onclick = (e) => {
+          e.stopPropagation();
+          invTeeSize = sz;
+          renderList();
+        };
+        sizeRow.appendChild(sBtn);
+      });
+      info.appendChild(sizeRow);
+
+      top.appendChild(thumb);
+      top.appendChild(info);
+      card.appendChild(top);
+
+      const bar = document.createElement("div");
+      bar.className = "stock-bar" + (isZero ? " zero" : (isLow ? " warn" : ""));
+      const leftTxt = document.createElement("span");
+      leftTxt.className = "stock-left";
+      leftTxt.textContent = (invTeeColor === "BLACK" ? "Black" : "White") + " • " + invTeeSize + " (" + stock + (stock === 1 ? " unit)" : " units)");
+      const rightPill = document.createElement("span");
+      rightPill.className = "stock-pill";
+      rightPill.textContent = "Edit " + invTeeSize;
+      bar.appendChild(leftTxt);
+      bar.appendChild(rightPill);
+      card.appendChild(bar);
+
+      if (isLow) {
+        const warn = document.createElement("div");
+        warn.className = "warn-line" + (isZero ? " zero" : "");
+        warn.textContent = isZero
+          ? "⚠️ " + (invTeeColor === "BLACK" ? "Black" : "White") + " " + invTeeSize + " out of stock — tap card to restock"
+          : "⚠️ " + (invTeeColor === "BLACK" ? "Black" : "White") + " " + invTeeSize + " at or below minimum (" + min + ")";
+        card.appendChild(warn);
+      }
+
+      listEl.appendChild(card);
+      return;
+    }
+
+    const p = entry.item;
+    if (activeCat !== "All categories" && p.cat !== activeCat) return;
+    if (q && !p.name.toLowerCase().includes(q) && !(p.strength || "").toLowerCase().includes(q) && !(p.cat || "").toLowerCase().includes(q)) return;
+    shown++;
+    const stock = Number(p.stock) || 0;
+    const min = Number(p.min) || 0;
+    const isZero = stock === 0;
+    const isLow = stock <= min;
+    if (isLow) lowCount++;
     const card = document.createElement("div");
     card.className = "p-card" + (isZero ? " zero-card" : (isLow ? " low-card" : ""));
     card.setAttribute("role", "button");
     card.tabIndex = 0;
     card.addEventListener("click", () => openDetail(p.id));
-const top = document.createElement("div");
-top.className = "p-top";
-const thumb = document.createElement("div");
-thumb.className = "p-thumb" + (isVialImg(p.img) ? " vial-zoom" : "");
-if (p.img) {
-const img = document.createElement("img");
-img.src = p.img;
-img.alt = p.name;
-img.loading = "lazy";
-thumb.appendChild(img);
-} else {
-thumb.textContent = "🧪";
+    const top = document.createElement("div");
+    top.className = "p-top";
+    const thumb = document.createElement("div");
+    thumb.className = "p-thumb" + (isVialImg(p.img) ? " vial-zoom" : "");
+    if (p.img) {
+      const img = document.createElement("img");
+      img.src = p.img;
+      img.alt = p.name;
+      img.loading = "lazy";
+      thumb.appendChild(img);
+    } else {
+      thumb.textContent = "🧪";
+    }
+    const info = document.createElement("div");
+    info.className = "p-info";
+    const titleRow = document.createElement("div");
+    titleRow.className = "p-title-row";
+    const nameEl = document.createElement("div");
+    nameEl.className = "p-name";
+    nameEl.textContent = p.name;
+    const reorderBtn = document.createElement("button");
+    reorderBtn.type = "button";
+    reorderBtn.className = "reorder-pill" + (p.reorder || isLow ? " flagged" : "");
+    reorderBtn.textContent = "• Reorder";
+    reorderBtn.onclick = (e) => {
+      e.stopPropagation();
+      p.reorder = !p.reorder;
+      saveItems();
+      renderList();
+    };
+    titleRow.appendChild(nameEl);
+    titleRow.appendChild(reorderBtn);
+    info.appendChild(titleRow);
+    if (p.strength) {
+      const strEl = document.createElement("div");
+      strEl.className = "p-sub";
+      strEl.textContent = p.strength;
+      info.appendChild(strEl);
+    }
+    const catEl = document.createElement("div");
+    catEl.className = "p-cat";
+    catEl.textContent = p.cat;
+    info.appendChild(catEl);
+    top.appendChild(thumb);
+    top.appendChild(info);
+    card.appendChild(top);
+    const bar = document.createElement("div");
+    bar.className = "stock-bar" + (isZero ? " zero" : (isLow ? " warn" : ""));
+    const leftTxt = document.createElement("span");
+    leftTxt.className = "stock-left";
+    leftTxt.textContent = stock + (stock === 1 ? " Single" : " Singles");
+    const rightPill = document.createElement("span");
+    rightPill.className = "stock-pill";
+    rightPill.textContent = stock + " units";
+    bar.appendChild(leftTxt);
+    bar.appendChild(rightPill);
+    card.appendChild(bar);
+    if (isLow) {
+      const warn = document.createElement("div");
+      warn.className = "warn-line" + (isZero ? " zero" : "");
+      warn.textContent = isZero
+        ? "⚠️ Out of stock — below minimum (" + min + ")"
+        : "⚠️ At or below minimum stock (" + min + ")";
+      card.appendChild(warn);
+    }
+    listEl.appendChild(card);
+  });
+
+  document.getElementById("showing-count").textContent = "Showing " + shown + (shown === 1 ? " product" : " products");
+  document.getElementById("low-count-badge").textContent = lowCount > 0 ? lowCount + " low/out of stock" : "";
 }
-const info = document.createElement("div");
-info.className = "p-info";
-const titleRow = document.createElement("div");
-titleRow.className = "p-title-row";
-const nameEl = document.createElement("div");
-nameEl.className = "p-name";
-nameEl.textContent = p.name;
-const reorderBtn = document.createElement("button");
-reorderBtn.type = "button";
-reorderBtn.className = "reorder-pill" + (p.reorder || isLow ? " flagged" : "");
-reorderBtn.textContent = "• Reorder";
-reorderBtn.onclick = (e) => {
-e.stopPropagation();
-p.reorder = !p.reorder;
-saveItems();
-renderList();
-};
-titleRow.appendChild(nameEl);
-titleRow.appendChild(reorderBtn);
-info.appendChild(titleRow);
-if (p.strength) {
-const strEl = document.createElement("div");
-strEl.className = "p-sub";
-strEl.textContent = p.strength;
-info.appendChild(strEl);
-}
-const catEl = document.createElement("div");
-catEl.className = "p-cat";
-catEl.textContent = p.cat;
-info.appendChild(catEl);
-top.appendChild(thumb);
-top.appendChild(info);
-card.appendChild(top);
-// Separate stock pill bar underneath
-const bar = document.createElement("div");
-bar.className = "stock-bar" + (isZero ? " zero" : (isLow ? " warn" : ""));
-const leftTxt = document.createElement("span");
-leftTxt.className = "stock-left";
-leftTxt.textContent = stock + (stock === 1 ? " Single" : " Singles");
-const rightPill = document.createElement("span");
-rightPill.className = "stock-pill";
-rightPill.textContent = stock + " units";
-bar.appendChild(leftTxt);
-bar.appendChild(rightPill);
-card.appendChild(bar);
-if (isLow) {
-const warn = document.createElement("div");
-warn.className = "warn-line" + (isZero ? " zero" : "");
-warn.textContent = isZero
-? "⚠️ Out of stock — below minimum (" + min + ")"
-: "⚠️ At or below minimum stock (" + min + ")";
-card.appendChild(warn);
-}
-listEl.appendChild(card);
-});
-document.getElementById("showing-count").textContent = "Showing " + shown + (shown === 1 ? " product" : " products");
-document.getElementById("low-count-badge").textContent = lowCount > 0 ? lowCount + " low/out of stock" : "";
-}
+
 function switchTab(tab) {
   ["list", "orders", "detail", "add", "csv"].forEach(t => {
     const sec = document.getElementById("tab-" + t);
