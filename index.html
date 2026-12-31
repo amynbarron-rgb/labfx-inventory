@@ -1926,7 +1926,7 @@ async function handleNotepadPOUpload(fileInput) {
       ? items.map(p => `${p.name}${p.strength ? " (" + p.strength + ")" : ""}${p.sku ? " -> " + p.sku : ""}`).join("\n")
       : "";
 
-        const cleanKey = getGeminiScanKey();
+    const cleanKey = getGeminiScanKey();
     if (!cleanKey) throw new Error("API key required to scan");
     const host = ["generativelanguage", "googleapis", "com"].join(".");
     const aiUrl = "https://" + host + "/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(cleanKey);
@@ -1934,13 +1934,13 @@ async function handleNotepadPOUpload(fileInput) {
     const today = new Date().toLocaleDateString("en-CA");
     const prompt = `Read this handwritten supplier peptide purchase order note. Today's date is ${today}.
 Rules:
-1. 1 case = 10 vials (e.g., "1 case" -> qty: 10, "2 cases" -> qty: 20, "3 cases" -> qty: 30). Always output total individual vials in "qty".
-2. Always return "unitCost": "" (empty string) — NEVER calculate, divide, or overwrite unitCost from case prices or invoice totals, because shipping is calculated separately.
+1. 1 case = 1 kit = 1 ea = 10 vials. In these notes, "ea", "each", "kit", "kits", "case", "cases", "box", or "boxes" ALL mean a 10-vial kit/case (e.g., "1 case" -> qty: 10, "2 cases" -> qty: 20, "10ea" or "10 ea" -> qty: 100, "5ea" -> qty: 50). Always multiply those quantities by 10 and output total individual vials in "qty". Only treat a number as individual vials if it explicitly says "vial", "vials", or "single".
+2. Cost & Total rule: Read the total dollar amount written on the note and put it in "orderTotal" as a number (e.g., 1450.00). Always return "unitCost": "" (empty string) — NEVER divide the total by vials or calculate per-vial costs.
 3. Date rule: ONLY extract "orderDate" if a date is clearly written on the note. If no date is written on the paper, return "" for "orderDate" (do NOT guess 2024 or any made-up date).
 4. Match each item to its exact LABFX SKU from this live catalog list (for example, "BB20" matches the SKU ending in "-BB20"):
 ${skuGuide}
 
-Return ONLY valid JSON with no markdown backticks in this exact format: { "supplier": "string or Unknown", "orderDate": "", "items": [ { "sku": "string", "name": "string", "qty": 0, "unitCost": "" } ] }`;
+Return ONLY valid JSON with no markdown backticks in this exact format: { "supplier": "string or Unknown", "orderDate": "", "orderTotal": 0, "items": [ { "sku": "string", "name": "string", "qty": 0, "unitCost": "" } ] }`;
 
     const res = await fetch(aiUrl, {
       method: "POST",
@@ -1969,6 +1969,7 @@ Return ONLY valid JSON with no markdown backticks in this exact format: { "suppl
       poNumber: "PO-" + today.replace(/-/g, "") + "-" + Math.floor(10 + Math.random() * 90),
       orderDate: validDate,
       supplier: po.supplier || "Unknown",
+      orderTotal: Number(po.orderTotal) || 0,
       notes: "",
       items: Array.isArray(po.items) ? po.items : []
     };
@@ -1983,32 +1984,66 @@ Return ONLY valid JSON with no markdown backticks in this exact format: { "suppl
   }
 }
 
-
 function renderPODraftEditor() {
   const box = document.getElementById("po-draft-box");
   if (!draftPO) { box.innerHTML = ""; return; }
 
+  const lbl = `display:block;font-size:10px;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:2px;`;
+  const inp = `width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;background:#fff;`;
+
   const rowsHtml = draftPO.items.map((it, idx) => `
-    <div style="display:grid;grid-template-columns:1fr 1.3fr 65px 75px 28px;gap:5px;margin-bottom:6px;align-items:center;">
-      <input type="text" value="${it.sku || ""}" onchange="draftPO.items[${idx}].sku=this.value" placeholder="SKU" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">
-      <input type="text" value="${it.name || ""}" onchange="draftPO.items[${idx}].name=this.value" placeholder="Item" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">
-      <input type="number" value="${it.qty || 0}" onchange="draftPO.items[${idx}].qty=Number(this.value)" placeholder="Vials" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">
-      <input type="number" step="0.01" value="${it.unitCost || 0}" onchange="draftPO.items[${idx}].unitCost=Number(this.value)" placeholder="$/vial" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">
-      <button type="button" onclick="draftPO.items.splice(${idx},1);renderPODraftEditor();" style="background:#fee2e2;color:#b91c1c;border:none;border-radius:6px;padding:6px;font-weight:800;cursor:pointer;">×</button>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin-bottom:8px;">
+      <div style="display:grid;grid-template-columns:1fr 1.5fr 28px;gap:6px;align-items:end;margin-bottom:6px;">
+        <div>
+          <label style="${lbl}">SKU</label>
+          <input type="text" value="${it.sku || ""}" onchange="draftPO.items[${idx}].sku=this.value" placeholder="LFX-..." style="${inp}">
+        </div>
+        <div>
+          <label style="${lbl}">Product</label>
+          <input type="text" value="${it.name || ""}" onchange="draftPO.items[${idx}].name=this.value" placeholder="Compound name" style="${inp}">
+        </div>
+        <button type="button" onclick="draftPO.items.splice(${idx},1);renderPODraftEditor();" title="Remove item" style="background:#fee2e2;color:#b91c1c;border:none;border-radius:6px;height:31px;font-weight:800;cursor:pointer;">×</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        <div>
+          <label style="${lbl}">Total Vials (10/kit)</label>
+          <input type="number" value="${it.qty || 0}" onchange="draftPO.items[${idx}].qty=Number(this.value)" placeholder="0" style="${inp}">
+        </div>
+        <div>
+          <label style="${lbl}">Cost / Vial ($)</label>
+          <input type="number" step="0.01" value="${it.unitCost || 0}" onchange="draftPO.items[${idx}].unitCost=Number(this.value)" placeholder="0.00" style="${inp}">
+        </div>
+      </div>
     </div>
   `).join("");
 
   box.innerHTML = `
     <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;">
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">
-        <input type="text" value="${draftPO.poNumber}" onchange="draftPO.poNumber=this.value" placeholder="PO #" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-weight:700;">
-        <input type="date" value="${draftPO.orderDate}" onchange="draftPO.orderDate=this.value" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">
-        <input type="text" value="${draftPO.supplier}" onchange="draftPO.supplier=this.value" placeholder="Supplier" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+        <div>
+          <label style="${lbl}">PO Number</label>
+          <input type="text" value="${draftPO.poNumber}" onchange="draftPO.poNumber=this.value" placeholder="PO #" style="${inp}font-weight:700;">
+        </div>
+        <div>
+          <label style="${lbl}">Order Date</label>
+          <input type="date" value="${draftPO.orderDate}" onchange="draftPO.orderDate=this.value" style="${inp}">
+        </div>
       </div>
-      <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:4px;">SKU • Compound • Total Vials (10/case) • Cost/Vial</div>
+      <div style="margin-bottom:10px;">
+        <label style="${lbl}">Vendor / Supplier</label>
+        <input type="text" value="${draftPO.supplier}" onchange="draftPO.supplier=this.value" placeholder="e.g., QSC" style="${inp}">
+      </div>
+
+      <div style="font-size:11px;font-weight:800;color:#0f172a;margin-bottom:6px;">Scanned Items</div>
       ${rowsHtml}
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
-        <button type="button" onclick="draftPO.items.push({sku:'',name:'',qty:10,unitCost:0});renderPODraftEditor();" style="background:#e2e8f0;color:#0f172a;border:none;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;">+ Add Line</button>
+
+      <div style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <label style="font-size:12px;font-weight:800;color:#0f172a;margin:0;">Order Total ($)</label>
+        <input type="number" step="0.01" value="${draftPO.orderTotal || 0}" onchange="draftPO.orderTotal=Number(this.value)" placeholder="0.00" style="width:120px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;font-weight:800;text-align:right;">
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+        <button type="button" onclick="draftPO.items.push({sku:'',name:'',qty:10,unitCost:0});renderPODraftEditor();" style="background:#e2e8f0;color:#0f172a;border:none;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;">+ Add Line</button>
         <button type="button" onclick="saveDraftPOToSheet(this)" style="background:#0d9488;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:12.5px;font-weight:800;cursor:pointer;">💾 Save as Incoming PO</button>
         <button type="button" onclick="draftPO=null;renderPODraftEditor();document.getElementById('po-scan-status').textContent='';" style="background:transparent;color:#64748b;border:none;font-size:12px;cursor:pointer;">Discard</button>
       </div>
@@ -2034,6 +2069,7 @@ async function saveDraftPOToSheet(btn) {
     btn.disabled = false;
   }
 }
+
 
 
 function renderIncomingPOs() {
