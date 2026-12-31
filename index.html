@@ -823,8 +823,7 @@ btn.onclick = () => { activeCat = c; renderCategories(); renderList(); };
 bar.appendChild(btn);
 });
 }
-let invTeeColor = "BLACK";
-let invTeeSize = "L";
+let invTeeSizeByColor = { BLACK: "L", WHITE: "L" };
 
 function renderList() {
   updateOverview();
@@ -832,35 +831,44 @@ function renderList() {
   const listEl = document.getElementById("product-list");
   listEl.replaceChildren();
 
-  const teeVariants = [];
+  const teeByColor = { BLACK: [], WHITE: [] };
   const regularItems = [];
+
   items.forEach(item => {
-    const m = String(item.name || "").trim().match(/^LFX CLASSIC TEE\s*\((BLACK|WHITE)\s*-\s*(S|M|L|XL|2XL)\)$/i);
+    const m = String(item.name || "").trim().match(/^(?:Z[A-Z0-9]+\s*-\s*)?(LFX CLASSIC TEE)\s*\((BLACK|WHITE)\s*-\s*(S|M|L|XL|2XL)\)$/i);
     if (m) {
-      teeVariants.push({
+      const col = m[2].toUpperCase();
+      if (!teeByColor[col]) teeByColor[col] = [];
+      teeByColor[col].push({
         item,
-        color: m[1].toUpperCase(),
-        size: m[2].toUpperCase()
+        baseName: m[1].toUpperCase(),
+        color: col,
+        size: m[3].toUpperCase()
       });
     } else {
       regularItems.push(item);
     }
   });
 
-  const displayEntries = regularItems.map(p => ({ isTeeGroup: false, item: p }));
-  if (teeVariants.length > 0) {
-    const sample = teeVariants[0].item;
-    displayEntries.push({
-      isTeeGroup: true,
-      name: "LFX CLASSIC TEE",
-      cat: sample.cat || "Merchandise",
-      variants: teeVariants
-    });
-  }
+  const displayEntries = regularItems.map(p => ({ isTeeColorCard: false, item: p }));
+
+  ["BLACK", "WHITE"].forEach(col => {
+    if (teeByColor[col] && teeByColor[col].length > 0) {
+      const sample = teeByColor[col][0].item;
+      const cleanTitle = String(sample.name || "").replace(/\s*\([^)]+\)\s*$/, "").trim();
+      displayEntries.push({
+        isTeeColorCard: true,
+        color: col,
+        name: cleanTitle + " (" + col + ")",
+        cat: sample.cat || "Merchandise",
+        variants: teeByColor[col]
+      });
+    }
+  });
 
   displayEntries.sort((a, b) => {
-    const nameA = a.isTeeGroup ? a.name : a.item.name;
-    const nameB = b.isTeeGroup ? b.name : b.item.name;
+    const nameA = a.isTeeColorCard ? a.name : a.item.name;
+    const nameB = b.isTeeColorCard ? b.name : b.item.name;
     return nameA.localeCompare(nameB);
   });
 
@@ -868,22 +876,20 @@ function renderList() {
   let lowCount = 0;
 
   displayEntries.forEach(entry => {
-    if (entry.isTeeGroup) {
+    if (entry.isTeeColorCard) {
+      const col = entry.color;
       if (activeCat !== "All categories" && entry.cat !== activeCat) return;
-      if (q && !"lfx classic tee".includes(q) && !entry.cat.toLowerCase().includes(q) && !entry.variants.some(v => v.item.name.toLowerCase().includes(q))) return;
+      if (q && !entry.name.toLowerCase().includes(q) && !entry.cat.toLowerCase().includes(q) && !entry.variants.some(v => v.item.name.toLowerCase().includes(q))) return;
       shown++;
 
-      const colors = ["BLACK", "WHITE"];
       const sizes = ["S", "M", "L", "XL", "2XL"];
-      if (!colors.includes(invTeeColor)) invTeeColor = "BLACK";
-      if (!sizes.includes(invTeeSize)) invTeeSize = "L";
+      if (!sizes.includes(invTeeSizeByColor[col])) invTeeSizeByColor[col] = "L";
+      const curSize = invTeeSizeByColor[col];
 
-      const activeVarObj = entry.variants.find(v => v.color === invTeeColor && v.size === invTeeSize)
-        || entry.variants.find(v => v.color === invTeeColor)
-        || entry.variants[0];
+      const activeVarObj = entry.variants.find(v => v.size === curSize) || entry.variants[0];
       const p = activeVarObj.item;
 
-      const totalTeeStock = entry.variants.reduce((sum, v) => sum + (Number(v.item.stock) || 0), 0);
+      const colorTotalStock = entry.variants.reduce((sum, v) => sum + (Number(v.item.stock) || 0), 0);
       const stock = Number(p.stock) || 0;
       const min = Number(p.min) || 0;
       const isZero = stock === 0;
@@ -900,12 +906,12 @@ function renderList() {
       top.className = "p-top";
       const thumb = document.createElement("div");
       thumb.className = "p-thumb";
-      const colorSample = entry.variants.find(v => v.color === invTeeColor && v.item.img);
-      const imgUrl = (colorSample && colorSample.item.img) || p.img;
+      const imgSample = entry.variants.find(v => v.item.img);
+      const imgUrl = (imgSample && imgSample.item.img) || p.img;
       if (imgUrl) {
         const img = document.createElement("img");
         img.src = imgUrl;
-        img.alt = p.name;
+        img.alt = entry.name;
         img.loading = "lazy";
         thumb.appendChild(img);
       } else {
@@ -918,7 +924,7 @@ function renderList() {
       titleRow.className = "p-title-row";
       const nameEl = document.createElement("div");
       nameEl.className = "p-name";
-      nameEl.textContent = "LFX CLASSIC TEE";
+      nameEl.textContent = entry.name;
 
       const reorderBtn = document.createElement("button");
       reorderBtn.type = "button";
@@ -930,43 +936,22 @@ function renderList() {
         saveItems();
         renderList();
       };
+
       titleRow.appendChild(nameEl);
       titleRow.appendChild(reorderBtn);
       info.appendChild(titleRow);
 
       const catEl = document.createElement("div");
       catEl.className = "p-cat";
-      catEl.textContent = entry.cat + " • Total all sizes: " + totalTeeStock;
+      catEl.textContent = entry.cat + " • Total " + (col === "BLACK" ? "Black" : "White") + ": " + colorTotalStock;
       info.appendChild(catEl);
 
-      const colorRow = document.createElement("div");
-      colorRow.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;";
-      colors.forEach(col => {
-        const colTotal = entry.variants
-          .filter(v => v.color === col)
-          .reduce((sum, v) => sum + (Number(v.item.stock) || 0), 0);
-        const isSel = invTeeColor === col;
-        const cBtn = document.createElement("button");
-        cBtn.type = "button";
-        cBtn.style.cssText = isSel
-          ? "background:#092b32;color:#ffffff;border:1.5px solid #092b32;border-radius:8px;padding:5px 6px;font-size:11px;font-weight:800;cursor:pointer;"
-          : "background:#f4f8fa;color:#0b1c22;border:1px solid #cfdbe0;border-radius:8px;padding:5px 6px;font-size:11px;font-weight:800;cursor:pointer;";
-        cBtn.textContent = (col === "BLACK" ? "Black" : "White") + " (" + colTotal + ")";
-        cBtn.onclick = (e) => {
-          e.stopPropagation();
-          invTeeColor = col;
-          renderList();
-        };
-        colorRow.appendChild(cBtn);
-      });
-      info.appendChild(colorRow);
-
       const sizeRow = document.createElement("div");
-      sizeRow.style.cssText = "display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px;";
+      sizeRow.style.cssText = "display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px;";
       sizes.forEach(sz => {
-        const vObj = entry.variants.find(v => v.color === invTeeColor && v.size === sz);
+        const vObj = entry.variants.find(v => v.size === sz);
         const szStock = vObj ? (Number(vObj.item.stock) || 0) : 0;
-        const isSel = invTeeSize === sz;
+        const isSel = curSize === sz;
         const sBtn = document.createElement("button");
         sBtn.type = "button";
         sBtn.style.cssText = isSel
@@ -977,7 +962,7 @@ function renderList() {
         sBtn.innerHTML = sz + "<br><span style='font-size:9.5px;opacity:0.9;'>" + szStock + "</span>";
         sBtn.onclick = (e) => {
           e.stopPropagation();
-          invTeeSize = sz;
+          invTeeSizeByColor[col] = sz;
           renderList();
         };
         sizeRow.appendChild(sBtn);
@@ -992,10 +977,10 @@ function renderList() {
       bar.className = "stock-bar" + (isZero ? " zero" : (isLow ? " warn" : ""));
       const leftTxt = document.createElement("span");
       leftTxt.className = "stock-left";
-      leftTxt.textContent = (invTeeColor === "BLACK" ? "Black" : "White") + " • " + invTeeSize + " (" + stock + (stock === 1 ? " unit)" : " units)");
+      leftTxt.textContent = (col === "BLACK" ? "Black" : "White") + " • " + curSize + " (" + stock + (stock === 1 ? " unit)" : " units)");
       const rightPill = document.createElement("span");
       rightPill.className = "stock-pill";
-      rightPill.textContent = "Edit " + invTeeSize;
+      rightPill.textContent = "Edit " + curSize;
       bar.appendChild(leftTxt);
       bar.appendChild(rightPill);
       card.appendChild(bar);
@@ -1004,8 +989,8 @@ function renderList() {
         const warn = document.createElement("div");
         warn.className = "warn-line" + (isZero ? " zero" : "");
         warn.textContent = isZero
-          ? "⚠️ " + (invTeeColor === "BLACK" ? "Black" : "White") + " " + invTeeSize + " out of stock — tap card to restock"
-          : "⚠️ " + (invTeeColor === "BLACK" ? "Black" : "White") + " " + invTeeSize + " at or below minimum (" + min + ")";
+          ? "⚠️ " + (col === "BLACK" ? "Black" : "White") + " " + curSize + " out of stock — tap card to restock"
+          : "⚠️ " + (col === "BLACK" ? "Black" : "White") + " " + curSize + " at or below minimum (" + min + ")";
         card.appendChild(warn);
       }
 
