@@ -1711,7 +1711,7 @@ async function pickupOrderRow(row, btnEl) {
   }
 }
   </script>
-  <script>
+<script>
 (function initIncomingPOsAndOrderSearch() {
   // 1. Add "Incoming POs" as a clean 5th tab button matching your existing nav button structure
   const csvBtn = document.getElementById("nav-csv");
@@ -1738,7 +1738,6 @@ async function pickupOrderRow(row, btnEl) {
 
     navParent.appendChild(posBtn);
   }
-
 
   // 2. Inject the Search + Date Range bar right above your Orders filter bar
   const ordersBar = document.getElementById("orders-filter-bar");
@@ -1767,13 +1766,18 @@ async function pickupOrderRow(row, btnEl) {
       <div class="p-card" style="cursor:default;margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <div>
-            <strong style="font-size:15px;color:#0f172a;">📷 Snap Notepad Purchase Order</strong>
-            <div style="font-size:12px;color:#64748b;">Auto-reads handwritten notes (1 case = 10 vials) &amp; saves as Incoming</div>
+            <strong style="font-size:15px;color:#0f172a;">📦 Incoming Purchase Orders</strong>
+            <div style="font-size:12px;color:#64748b;">Scan a handwritten note (1 kit = 10 vials) or enter manually</div>
           </div>
-          <label style="background:#0d9488;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;display:inline-block;">
-            + Scan Notepad Photo
-            <input type="file" accept="image/*" capture="environment" onchange="handleNotepadPOUpload(this)" style="display:none;">
-          </label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <label style="background:#0d9488;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;display:inline-block;">
+              + Scan Notepad Photo
+              <input type="file" accept="image/*" capture="environment" onchange="handleNotepadPOUpload(this)" style="display:none;">
+            </label>
+            <button type="button" onclick="openManualPODraft()" style="background:#0f172a;color:#fff;border:none;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;">
+              + Manual Entry
+            </button>
+          </div>
         </div>
         <div id="po-scan-status" style="margin-top:8px;font-size:12.5px;font-weight:700;"></div>
         <div id="po-draft-box" style="margin-top:10px;"></div>
@@ -1910,6 +1914,23 @@ function postToAppsScript(url, payloadObj) {
     xhr.send(JSON.stringify(payloadObj));
   });
 }
+function openManualPODraft() {
+  const today = new Date().toLocaleDateString("en-CA");
+  draftPO = {
+    poNumber: "PO-" + today.replace(/-/g, "") + "-" + Math.floor(10 + Math.random() * 90),
+    orderDate: today,
+    supplier: "",
+    orderTotal: 0,
+    notes: "",
+    items: [{ sku: "", name: "", qty: 10, unitCost: 0 }]
+  };
+  const statusEl = document.getElementById("po-scan-status");
+  if (statusEl) {
+    statusEl.style.color = "#0f172a";
+    statusEl.textContent = "✏️ Manual PO Entry — fill in details below:";
+  }
+  renderPODraftEditor();
+}
 
 async function handleNotepadPOUpload(fileInput) {
   const file = fileInput.files && fileInput.files[0];
@@ -2010,7 +2031,7 @@ function renderPODraftEditor() {
           <input type="number" value="${it.qty || 0}" onchange="draftPO.items[${idx}].qty=Number(this.value)" placeholder="0" style="${inp}">
         </div>
         <div>
-          <label style="${lbl}">Cost / Vial ($)</label>
+          <label style="${lbl}">Cost / Kit ($)</label>
           <input type="number" step="0.01" value="${it.unitCost || 0}" onchange="draftPO.items[${idx}].unitCost=Number(this.value)" placeholder="0.00" style="${inp}">
         </div>
       </div>
@@ -2034,7 +2055,7 @@ function renderPODraftEditor() {
         <input type="text" value="${draftPO.supplier}" onchange="draftPO.supplier=this.value" placeholder="e.g., QSC" style="${inp}">
       </div>
 
-      <div style="font-size:11px;font-weight:800;color:#0f172a;margin-bottom:6px;">Scanned Items</div>
+      <div style="font-size:11px;font-weight:800;color:#0f172a;margin-bottom:6px;">PO Line Items</div>
       ${rowsHtml}
 
       <div style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -2069,8 +2090,6 @@ async function saveDraftPOToSheet(btn) {
     btn.disabled = false;
   }
 }
-
-
 
 function renderIncomingPOs() {
   const bar = document.getElementById("pos-filter-bar");
@@ -2107,7 +2126,7 @@ function renderIncomingPOs() {
         <strong style="font-size:14.5px;color:#0f172a;">${p.poNumber} • ${p.sku || p.itemName}</strong>
         <span style="background:${badgeColor};color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;">${p.status}</span>
       </div>
-      <div style="font-size:12.5px;color:#334155;margin-bottom:4px;"><strong>${p.itemName}</strong> — <strong>${p.qty} vials</strong> (${(p.qty / 10).toFixed(1).replace(/\.0$/, "")} cases) @ $${Number(p.unitCost).toFixed(2)}/vial</div>
+<div style="font-size:12.5px;color:#334155;margin-bottom:4px;"><strong>${p.itemName}</strong> — <strong>${p.qty} vials</strong> (${(p.qty / 10).toFixed(1).replace(/\.0$/, "")} kits) @ $${Number(p.unitCost).toFixed(2)}/kit</div>
       <div style="font-size:12px;color:#64748b;margin-bottom:8px;">Supplier: ${p.supplier} • Ordered: ${p.orderDate} • Total: <strong>$${Number(p.lineTotal).toFixed(2)}</strong></div>
       ${p.status === "INCOMING" ? `
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
