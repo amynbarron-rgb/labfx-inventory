@@ -1549,12 +1549,14 @@ function renderOrders() {
     const card = document.createElement("div");
     card.className = "p-card";
     card.style.cursor = "default";
-    const badgeColor = o.status === "SHIPPED"
+    const statusUpper = String(o.status || "").toUpperCase();
+    const badgeColor = statusUpper === "SHIPPED"
       ? "#16a34a"
-      : (o.status === "PICKED UP"
+      : (statusUpper === "PICKED UP"
           ? "#0284c7"
-          : (o.status === "PAID" ? "#0d9488" : (o.status === "CANCELED" ? "#dc2626" : "#d97706")));
-    const canCancel = (o.status === "PENDING" || o.status === "PAID");
+          : (statusUpper === "PAID" ? "#0d9488" : (statusUpper === "CANCELED" ? "#dc2626" : "#d97706")));
+    const isDone = (statusUpper === "SHIPPED" || statusUpper === "PICKED UP" || statusUpper === "CANCELED");
+    const disAttr = isDone ? `disabled style="opacity:0.4;pointer-events:none;cursor:not-allowed;` : `style="cursor:pointer;`;
     const isLocalPickup = String(o.address || "").toUpperCase().startsWith("LOCAL PICKUP");
     const totalPts = Number(o.totalPoints) || 0;
     const usedPts = Number(o.usedPoints) || 0;
@@ -1572,12 +1574,12 @@ function renderOrders() {
       </div>
       <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-size:12px;color:#1e293b;white-space:pre-line;margin-bottom:10px;">${o.items || ""}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        ${o.status === "PENDING" ? `<button type="button" onclick="updateOrderRow(${o.row}, 'PAID')" style="background:#0d9488;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;">✓ Mark Paid</button>` : ""}
-        ${canCancel ? `<button type="button" onclick="if(confirm('Cancel ${o.orderNumber} and reverse points?')) updateOrderRow(${o.row}, 'CANCELED')" style="background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;">✕ Cancel</button>` : ""}
+        ${statusUpper === "PENDING" ? `<button type="button" onclick="updateOrderRow(${o.row}, 'PAID', undefined, this)" ${disAttr}background:#0d9488;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;">✓ Mark Paid</button>` : ""}
+        <button type="button" onclick="updateOrderRow(${o.row}, 'CANCELED', undefined, this)" ${disAttr}background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;">✕ Cancel</button>
         ${isLocalPickup
-          ? `<button type="button" onclick="pickupOrderRow(${o.row}, this)" style="background:#0284c7;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:12.5px;font-weight:800;cursor:pointer;">📍 Mark Picked Up</button>`
-          : `<input id="trk-${o.row}" type="text" value="${o.tracking || ""}" placeholder="Enter Tracking #" style="flex:1;min-width:140px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:12.5px;">
-             <button type="button" onclick="shipOrderRow(${o.row}, this)" style="background:#0f172a;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;">🚚 Save & Ship</button>`
+          ? `<button type="button" onclick="pickupOrderRow(${o.row}, this)" ${disAttr}background:#0284c7;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:12.5px;font-weight:800;">📍 Mark Picked Up</button>`
+          : `<input id="trk-${o.row}" type="text" value="${o.tracking || ""}" ${isDone ? "disabled" : ""} placeholder="Enter Tracking #" style="flex:1;min-width:140px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:12.5px;${isDone ? "opacity:0.5;background:#f1f5f9;" : ""}">
+             <button type="button" onclick="shipOrderRow(${o.row}, this)" ${disAttr}background:#0f172a;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;">🚚 Save & Ship</button>`
         }
       </div>
     `;
@@ -1655,62 +1657,76 @@ function deductOrRestoreOrderStock(orderObj, direction) {
   return totalVialsChanged;
 }
 
-async function updateOrderRow(row, status, tracking) {
+function lockOrderCardControls(row, clickedBtn, labelText) {
+  const trkInp = document.getElementById("trk-" + row);
+  const card = (clickedBtn && (clickedBtn.closest(".p-card") || clickedBtn.parentElement?.parentElement))
+    || (trkInp && (trkInp.closest(".p-card") || trkInp.parentElement?.parentElement));
+
+  if (card) {
+    card.querySelectorAll("button, input").forEach(el => {
+      el.dataset.locked = "1";
+      el.disabled = true;
+      el.style.opacity = "0.5";
+      el.style.pointerEvents = "none";
+    });
+  } else if (clickedBtn) {
+    clickedBtn.dataset.locked = "1";
+    clickedBtn.disabled = true;
+    clickedBtn.style.opacity = "0.5";
+    clickedBtn.style.pointerEvents = "none";
+  }
+  if (clickedBtn && labelText) clickedBtn.textContent = labelText;
+}
+
+async function updateOrderRow(row, status, tracking, btnEl) {
+  if (btnEl && btnEl.dataset.locked === "1") return;
+  if (status === "CANCELED" && !confirm("Cancel this order?")) return;
+
+  lockOrderCardControls(row, btnEl, status === "CANCELED" ? "Canceling..." : null);
+
   const existingOrder = ordersData.find(o => Number(o.row) === Number(row));
   const prevStatus = existingOrder ? String(existingOrder.status || "").toUpperCase() : "";
 
-  const params = new URLSearchParams({ action: "update", row: String(row), t: String(Date.now()) });
-  if (status) params.set("status", status);
-  if (tracking !== undefined) params.set("tracking", tracking);
-  await fetch(ORDERS_SYNC_URL + "?" + params.toString());
+  try {
+    const params = new URLSearchParams({ action: "update", row: String(row), t: String(Date.now()) });
+    if (status) params.set("status", status);
+    if (tracking !== undefined) params.set("tracking", tracking);
+    await fetch(ORDERS_SYNC_URL + "?" + params.toString());
 
-  if (existingOrder) {
-    const wasFulfilled = (prevStatus === "SHIPPED" || prevStatus === "PICKED UP");
-    const nowFulfilled = (status === "SHIPPED" || status === "PICKED UP");
-    if (nowFulfilled && !wasFulfilled) {
-      deductOrRestoreOrderStock(existingOrder, -1);
-    } else if (status === "CANCELED" && wasFulfilled) {
-      deductOrRestoreOrderStock(existingOrder, +1);
+    if (existingOrder) {
+      const wasFulfilled = (prevStatus === "SHIPPED" || prevStatus === "PICKED UP");
+      const nowFulfilled = (status === "SHIPPED" || status === "PICKED UP");
+      if (nowFulfilled && !wasFulfilled) {
+        deductOrRestoreOrderStock(existingOrder, -1);
+      } else if (status === "CANCELED" && wasFulfilled) {
+        deductOrRestoreOrderStock(existingOrder, +1);
+      }
     }
-  }
 
-  await loadOrders();
+    await loadOrders();
+  } catch (err) {
+    alert("Error updating order: " + err.message);
+    await loadOrders();
+  }
 }
 
 async function shipOrderRow(row, btnEl) {
+  if (btnEl && btnEl.dataset.locked === "1") return;
   const inp = document.getElementById("trk-" + row);
   const trk = inp ? inp.value.trim() : "";
   if (!trk) return alert("Enter a tracking number first.");
-  if (btnEl) {
-    btnEl.disabled = true;
-    btnEl.textContent = "Shipping...";
-  }
-  try {
-    await updateOrderRow(row, "SHIPPED", trk);
-  } finally {
-    if (btnEl) {
-      btnEl.disabled = false;
-      btnEl.textContent = "🚚 Save & Ship";
-    }
-  }
+  lockOrderCardControls(row, btnEl, "Shipping...");
+  await updateOrderRow(row, "SHIPPED", trk, btnEl);
 }
 
 async function pickupOrderRow(row, btnEl) {
+  if (btnEl && btnEl.dataset.locked === "1") return;
   if (!confirm("Mark this local pickup order as PICKED UP and deduct vials from inventory?")) return;
-  if (btnEl) {
-    btnEl.disabled = true;
-    btnEl.textContent = "Updating...";
-  }
-  try {
-    await updateOrderRow(row, "PICKED UP", "LOCAL PICKUP");
-  } finally {
-    if (btnEl) {
-      btnEl.disabled = false;
-      btnEl.textContent = "📍 Mark Picked Up";
-    }
-  }
+  lockOrderCardControls(row, btnEl, "Updating...");
+  await updateOrderRow(row, "PICKED UP", "LOCAL PICKUP", btnEl);
 }
-  </script>
+</script>
+
 <script>
 (function initIncomingPOsAndOrderSearch() {
   // 1. Add "Incoming POs" as a clean 5th tab button matching your existing nav button structure
@@ -2109,32 +2125,71 @@ function renderIncomingPOs() {
   if (!listEl) return;
   listEl.replaceChildren();
 
-  const shown = posData.filter(p => activePOFilter === "ALL" || p.status === activePOFilter);
-  if (!shown.length) {
+  const filtered = posData.filter(p => activePOFilter === "ALL" || p.status === activePOFilter);
+  if (!filtered.length) {
     listEl.innerHTML = '<div style="text-align:center;padding:24px;color:#64748b;">No POs in this filter.</div>';
     return;
   }
 
-  shown.forEach(p => {
+  // Group line items under one card per PO Number
+  const grouped = [];
+  const byPo = {};
+  filtered.forEach(p => {
+    const key = p.poNumber || ("ROW-" + p.row);
+    if (!byPo[key]) {
+      byPo[key] = {
+        poNumber: p.poNumber,
+        supplier: p.supplier,
+        orderDate: p.orderDate,
+        totalAmount: 0,
+        items: []
+      };
+      grouped.push(byPo[key]);
+    }
+    byPo[key].items.push(p);
+    byPo[key].totalAmount += Number(p.lineTotal) || 0;
+  });
+
+  grouped.forEach(po => {
     const card = document.createElement("div");
     card.className = "p-card";
     card.style.cursor = "default";
-    const badgeColor = p.status === "PASSED" ? "#16a34a" : (p.status === "FAILED" ? "#dc2626" : (p.status === "CANCELLED" ? "#64748b" : "#d97706"));
+
+    const itemsHtml = po.items.map(p => {
+      const badgeColor = p.status === "PASSED" ? "#16a34a" : (p.status === "FAILED" ? "#dc2626" : (p.status === "CANCELLED" ? "#64748b" : "#d97706"));
+      const kits = (p.qty / 10).toFixed(1).replace(/\.0$/, "");
+      return `
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin-top:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
+            <span style="font-size:13px;font-weight:800;color:#0f172a;">${p.itemName} ${p.sku ? `<span style="color:#64748b;font-weight:600;font-size:11.5px;">(${p.sku})</span>` : ""}</span>
+            <span style="background:${badgeColor};color:#fff;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;white-space:nowrap;">${p.status}</span>
+          </div>
+          <div style="font-size:12px;color:#334155;margin-bottom:6px;">
+            <strong>${p.qty} vials</strong> (${kits} kits)${Number(p.unitCost) > 0 ? ` @ $${Number(p.unitCost).toFixed(2)}/kit` : ""}
+          </div>
+          ${p.status === "INCOMING" ? `
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" onclick="setPORowStatus(${p.row}, 'PASSED', this)" style="background:#16a34a;color:#fff;border:none;border-radius:7px;padding:6px 10px;font-size:11.5px;font-weight:800;cursor:pointer;">✓ Passed (+${p.qty})</button>
+              <button type="button" onclick="setPORowStatus(${p.row}, 'FAILED', this)" style="background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;border-radius:7px;padding:6px 10px;font-size:11.5px;font-weight:800;cursor:pointer;">✕ Failed</button>
+              <button type="button" onclick="setPORowStatus(${p.row}, 'CANCELLED', this)" style="background:#fff;color:#475569;border:1px solid #cbd5e1;border-radius:7px;padding:6px 9px;font-size:11.5px;font-weight:700;cursor:pointer;">Cancel</button>
+            </div>
+          ` : `<div style="font-size:11px;color:#64748b;">Updated: ${p.statusDate || "—"}</div>`}
+        </div>
+      `;
+    }).join("");
 
     card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-        <strong style="font-size:14.5px;color:#0f172a;">${p.poNumber} • ${p.sku || p.itemName}</strong>
-        <span style="background:${badgeColor};color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;">${p.status}</span>
-      </div>
-<div style="font-size:12.5px;color:#334155;margin-bottom:4px;"><strong>${p.itemName}</strong> — <strong>${p.qty} vials</strong> (${(p.qty / 10).toFixed(1).replace(/\.0$/, "")} kits) @ $${Number(p.unitCost).toFixed(2)}/kit</div>
-      <div style="font-size:12px;color:#64748b;margin-bottom:8px;">Supplier: ${p.supplier} • Ordered: ${p.orderDate} • Total: <strong>$${Number(p.lineTotal).toFixed(2)}</strong></div>
-      ${p.status === "INCOMING" ? `
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" onclick="setPORowStatus(${p.row}, 'PASSED', this)" style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;">✓ Passed (Add +${p.qty} Stock)</button>
-          <button type="button" onclick="setPORowStatus(${p.row}, 'FAILED', this)" style="background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;">✕ Failed</button>
-          <button type="button" onclick="setPORowStatus(${p.row}, 'CANCELLED', this)" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:12.5px;font-weight:700;cursor:pointer;">Cancel</button>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:2px;">
+        <div>
+          <strong style="font-size:14.5px;color:#0f172a;">${po.poNumber} • ${po.supplier}</strong>
+          <div style="font-size:12px;color:#64748b;">Ordered: ${po.orderDate} • ${po.items.length} item${po.items.length > 1 ? "s" : ""}</div>
         </div>
-      ` : `<div style="font-size:11.5px;color:#64748b;">Updated: ${p.statusDate || "—"}</div>`}
+        <div style="text-align:right;">
+          <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;">Order Total</div>
+          <strong style="font-size:14px;color:#0f172a;">$${po.totalAmount.toFixed(2)}</strong>
+        </div>
+      </div>
+      ${itemsHtml}
     `;
     listEl.appendChild(card);
   });
@@ -2144,7 +2199,20 @@ async function setPORowStatus(row, status, btn) {
   if (status === "PASSED" && !confirm("Mark PASSED and add these vials to live Inventory stock?")) return;
   if (status === "FAILED" && !confirm("Mark this batch FAILED? (No vials will be added to stock.)")) return;
 
-  if (btn) btn.disabled = true;
+  if (btn) {
+    if (btn.dataset.locked === "1") return;
+    const box = btn.closest("div");
+    if (box) {
+      box.querySelectorAll("button").forEach(b => {
+        b.dataset.locked = "1";
+        b.disabled = true;
+        b.style.opacity = "0.5";
+        b.style.pointerEvents = "none";
+      });
+    }
+    btn.textContent = "Updating...";
+  }
+
   try {
     const res = await fetch(SHEET_SYNC_URL, {
       method: "POST",
@@ -2159,9 +2227,12 @@ async function setPORowStatus(row, status, btn) {
     }
   } catch (err) {
     alert("Error: " + err.message);
+    await loadIncomingPOs();
   }
 }
+
 </script>
+
   <script>
 // Always sync latest Google Sheet prices & stock whenever Inventory App opens or regains focus
 window.addEventListener("focus", () => {
