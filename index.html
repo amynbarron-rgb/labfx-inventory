@@ -1261,9 +1261,23 @@ async function uploadPhotoToCloudinary(fileInput, urlInputId, statusId, prevId) 
       prevEl.src = data.secure_url;
       prevEl.style.display = "block";
     }
+
+    // If editing an existing product, save the Cloudinary URL to the sheet immediately
+    if (urlInputId === "ed-img" && selectedId != null) {
+      const p = items.find(x => String(x.id) === String(selectedId));
+      if (p) {
+        p.img = data.secure_url;
+        saveItems();
+        const detImg = document.getElementById("det-img");
+        const detBox = document.getElementById("det-img-box");
+        if (detImg) detImg.src = data.secure_url;
+        if (detBox) detBox.className = "detail-img vial-zoom";
+      }
+    }
+
     if (statusEl) {
       statusEl.style.color = "#16a34a";
-      statusEl.textContent = "✓ Uploaded!";
+      statusEl.textContent = "✓ Uploaded & Saved!";
     }
   } catch (err) {
     if (statusEl) {
@@ -1274,6 +1288,7 @@ async function uploadPhotoToCloudinary(fileInput, urlInputId, statusId, prevId) 
     fileInput.value = "";
   }
 }
+
 function saveProductEdits() {
   const p = items.find(x => x.id === selectedId);
   if (!p) return;
@@ -2231,9 +2246,66 @@ async function setPORowStatus(row, status, btn) {
   }
 }
 
+(function injectSKUFields() {
+  const addName = document.getElementById("add-name");
+  if (addName && !document.getElementById("add-sku")) {
+    const skuInp = addName.cloneNode(false);
+    skuInp.id = "add-sku";
+    skuInp.value = "";
+    skuInp.placeholder = "SKU (e.g., LFX-BB20)";
+    skuInp.style.marginTop = "8px";
+    addName.parentNode.insertBefore(skuInp, addName.nextSibling);
+  }
+
+  const edName = document.getElementById("ed-name");
+  if (edName && !document.getElementById("ed-sku")) {
+    const edSku = edName.cloneNode(false);
+    edSku.id = "ed-sku";
+    edSku.value = "";
+    edSku.placeholder = "SKU (e.g., LFX-BB20)";
+    edSku.style.marginTop = "8px";
+    edName.parentNode.insertBefore(edSku, edName.nextSibling);
+  }
+
+  if (typeof window.createNewProduct === "function") {
+    const _origCreate = window.createNewProduct;
+    window.createNewProduct = function() {
+      const skuVal = (document.getElementById("add-sku")?.value || "").trim();
+      _origCreate();
+      if (skuVal && Array.isArray(items) && items.length) {
+        items[items.length - 1].sku = skuVal;
+        saveItems();
+      }
+      const el = document.getElementById("add-sku");
+      if (el) el.value = "";
+    };
+  }
+
+  if (typeof window.toggleEditForm === "function") {
+    const _origToggle = window.toggleEditForm;
+    window.toggleEditForm = function(show) {
+      _origToggle(show);
+      if (show) {
+        const p = items.find(x => String(x.id) === String(selectedId));
+        const el = document.getElementById("ed-sku");
+        if (el && p) el.value = p.sku || "";
+      }
+    };
+  }
+
+  if (typeof window.saveProductEdits === "function") {
+    const _origSaveEdits = window.saveProductEdits;
+    window.saveProductEdits = function() {
+      const p = items.find(x => String(x.id) === String(selectedId));
+      const el = document.getElementById("ed-sku");
+      if (p && el) p.sku = el.value.trim();
+      _origSaveEdits();
+    };
+  }
+})();
 </script>
 
-  <script>
+<script>
 // Always sync latest Google Sheet prices & stock whenever Inventory App opens or regains focus
 window.addEventListener("focus", () => {
   if (typeof syncFromSheet === "function" && typeof getAdminPass === "function" && getAdminPass()) {
